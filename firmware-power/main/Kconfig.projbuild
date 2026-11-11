@@ -1,0 +1,73 @@
+menu "Power Board Config"
+
+config POWER_WIFI_SSID
+    string "WiFi SSID (2.4 GHz only)"
+    default "CHANGE_ME"
+    help
+        SSID of the 2.4 GHz network the board joins. The ESP32-S3 has no 5 GHz radio.
+        Edit sdkconfig.defaults and rebuild, or set it with idf.py menuconfig.
+
+config POWER_WIFI_PASS
+    string "WiFi password"
+    default "CHANGE_ME"
+    help
+        WPA2 passphrase. Stored in the firmware image (no provisioning portal here).
+
+config POWER_SERVICE_URL
+    string "Power service URL"
+    default "http://192.168.0.89:8766/api/power"
+    help
+        Full URL of power-service /api/power. Must be reachable from the board's LAN.
+        Use the PC's LAN IP, never 127.0.0.1.
+
+config POWER_POLL_MS
+    int "Poll interval (ms)"
+    default 2000
+    range 500 30000
+    help
+        How often the board GETs a fresh frame. 2 s matches the desktop widget's feel.
+
+config POWER_BACKLIGHT
+    int "Backlight percent (0-100)"
+    default 80
+    range 5 100
+
+config POWER_SCREEN_OFF_MS
+    int "Screen off after idle (ms, 0 = never)"
+    default 30000
+    range 0 600000
+    help
+        How long the board waits without any key press before turning the
+        backlight off. 0 disables the feature. Recording never sleeps the screen.
+        Any key press wakes it; that press does not also switch layout or record,
+        so waking never triggers an accidental action.
+
+config POWER_VOKIE_HOST
+    string "Vokie plugin host (PC LAN IP)"
+    default "192.168.0.89"
+    help
+        IPv4 of the PC running the Vokie xiaozhi-box plugin. Same machine as the
+        power service in most setups. The board opens a raw WebSocket to it while
+        BOOT is held down and streams 16 kHz mono PCM.
+
+config POWER_VOKIE_PORT
+    int "Vokie plugin port"
+    default 8767
+    range 1024 65535
+
+config POWER_VOKIE_PATH
+    string "Vokie plugin WebSocket path"
+    default "/vokie"
+    help
+        The plugin serves the raw-PCM channel on this path. It stays separate from
+        /xiaozhi/v1/ so an actual Xiaozhi box can share the same port.
+
+config POWER_MIC_GAIN
+    int "Microphone gain (percent)"
+    default 400
+    range 25 800
+    help
+        Applied to every PCM frame before upload. Raise it if the waveform is
+        visibly flat, lower it if speech clips at full scale.
+
+endmenu
