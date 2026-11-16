@@ -1,5 +1,6 @@
 #include "launcher/app_registry.h"
 #include "launcher/timer_resume.h"
+#include "launcher/power.h"
 #include "bsp_memory.h"
 #include "bsp_memory.h"
 #include "lwip/sockets.h"
@@ -156,6 +157,17 @@ std::atomic<passport_app_id_t> s_pending_target{APP_ID_COUNT};
 esp_pm_lock_handle_t s_display_awake_lock = nullptr;
 std::atomic<int64_t> s_last_activity_us{0};
 std::atomic<uint16_t> s_screen_timeout_seconds{60};
+
+// 闲置两级省电（2026-11-16）：
+//   * 10 分钟无操作 → 背光降到 30%（屏幕仍亮时生效，如熄屏设为「从不」；
+//     WB 应用内 wb_power 的 180s 待机 50% 先行，这里再往下压一档）；
+//   * 1 小时无操作 → 深度休眠（与关机同路径，按住上键约 1 秒唤醒）。
+// BLE 活动（Vokie 语音流、审批 busy）经 wb_power idle_reset → keep_awake 续期，
+// 正在使用的设备不会被误休眠。
+constexpr int64_t kIdleDimUs = 10LL * 60 * 1000000;
+constexpr int64_t kIdleHibernateUs = 60LL * 60 * 1000000;
+constexpr int kIdleDimBacklight = 30;
+std::atomic<bool> s_backlight_dimmed{false};
 
 // 长按 OK 强制返回标志
 bool s_ok_long_triggered = false;
@@ -448,6 +460,7 @@ void app_registry_dispatch_key(uint8_t btn, app_btn_event_t event, uint16_t mv) 
             if (s_display_awake_lock) esp_pm_lock_acquire(s_display_awake_lock);
             bsp_display_power(true);
             bsp_display_backlight(100);
+            s_backlight_dimmed.store(false, std::memory_order_release);
             s_screen_on.store(true, std::memory_order_release);
             s_last_activity_us.store(now, std::memory_order_release);
             {
@@ -462,6 +475,8 @@ void app_registry_dispatch_key(uint8_t btn, app_btn_event_t event, uint16_t mv) 
     }
 
     s_last_activity_us.store(now, std::memory_order_release);
+    // 屏幕亮着但被闲置调暗过：用户真的在操作，背光拉回满档。
+    app_registry_backlight_restore();
 
     const auto source = s_active_id.load();
     auto feedback = [&](ui_sfx_kind_t kind) {
@@ -545,13 +560,46 @@ void app_registry_tick(void) {
         bsp_lvgl_unlock();
     }
 
+    const int64_t now = esp_timer_get_time();
+    const int64_t last = s_last_activity_us.load(std::memory_order_acquire);
+    const int64_t idle_us = now - last;
+
+    // 1 小时无操作：深度休眠（任何前台应用、屏幕亮灭均生效）。
+    // power_off 与息屏一样持 LVGL 锁做二次确认，避免恰在用户按键瞬间入睡。
+    if (idle_us >= kIdleHibernateUs) {
+        if (bsp_lvgl_lock(200)) {
+            const int64_t latest = s_last_activity_us.load(std::memory_order_acquire);
+            bsp_lvgl_unlock();
+            if (esp_timer_get_time() - latest >= kIdleHibernateUs) {
+                ESP_LOGW(TAG, "Idle 1 hour, entering deep sleep");
+                power_off("已休眠\n按住上键 1 秒唤醒");
+            }
+        }
+        return;
+    }
+
+    // 10 分钟无操作：屏幕仍亮就先调暗背光（WB 待机的 50% 之上再压一档）。
+    if (!s_backlight_dimmed.load(std::memory_order_acquire) &&
+        s_screen_on.load(std::memory_order_acquire) && !s_building_target.load() &&
+        idle_us >= kIdleDimUs) {
+        if (bsp_lvgl_lock(200)) {
+            if (s_screen_on.load(std::memory_order_acquire) &&
+                !s_building_target.load() &&
+                esp_timer_get_time() - s_last_activity_us.load(std::memory_order_acquire) >=
+                    kIdleDimUs) {
+                bsp_display_backlight(kIdleDimBacklight);
+                s_backlight_dimmed.store(true, std::memory_order_release);
+                ESP_LOGI(TAG, "Idle 10 minutes, backlight -> %d%%", kIdleDimBacklight);
+            }
+            bsp_lvgl_unlock();
+        }
+    }
+
     const uint16_t timeout = s_screen_timeout_seconds.load(std::memory_order_acquire);
     if (!timeout || !s_screen_on.load(std::memory_order_acquire)) return;
 
-    const int64_t now = esp_timer_get_time();
-    const int64_t last = s_last_activity_us.load(std::memory_order_acquire);
     const int64_t timeout_us = static_cast<int64_t>(timeout) * 1000000LL;
-    if (now - last >= timeout_us) {
+    if (idle_us >= timeout_us) {
         // 持 LVGL 锁做息屏:与刷屏事务串行,避免 DISPOFF/SLPIN 插进 DMA 传输中间;
         // 睡眠期间顺手暂停 LVGL 刷新(往睡着的面板刷数据既费电又无意义)。
         if (bsp_lvgl_lock(200)) {
@@ -578,6 +626,13 @@ void app_registry_keep_awake(void) {
     s_last_activity_us.store(esp_timer_get_time(), std::memory_order_release);
 }
 
+void app_registry_backlight_restore(void) {
+    // 闲置调光的统一恢复点:任何"设备重新被使用"的信号都要过这里,
+    // 否则调暗后的背光永远回不来(标志不复位还会挡住下一次调光)。
+    if (!s_backlight_dimmed.exchange(false, std::memory_order_acq_rel)) return;
+    if (s_screen_on.load(std::memory_order_acquire)) bsp_display_backlight(100);
+}
+
 bool app_registry_sound_notice(void) {
     SwitchGuard guard;
     // LVGL is already held: a blocking take would invert switch->LVGL order.
@@ -598,6 +653,7 @@ bool app_registry_wake_for_notice(void) {
         if (s_display_awake_lock) esp_pm_lock_acquire(s_display_awake_lock);
         bsp_display_power(true);
         bsp_display_backlight(100);
+        s_backlight_dimmed.store(false, std::memory_order_release);
         s_screen_on.store(true, std::memory_order_release);
         resume_target_refresh(lv_display_get_default());
         lv_obj_invalidate(lv_screen_active());

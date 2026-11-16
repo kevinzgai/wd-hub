@@ -29,6 +29,10 @@ static volatile bool s_busy;
 static volatile bool s_resume_pending;   // 退出待机后待 tick 恢复页面与渲染周期
 static volatile bool s_inited;
 
+// launcher/app_registry.h 是 C++ 头，C 侧直接声明（符号按 C linkage 导出）。
+extern void app_registry_keep_awake(void);
+extern void app_registry_backlight_restore(void);
+
 // 秒级时间戳，32 位无符号相减可自然跨过 49 天回绕。
 static volatile uint32_t s_idle_since_s;
 static portMUX_TYPE s_idle_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -52,6 +56,9 @@ static uint32_t idle_since_s(void)
 
 static void idle_reset(void)
 {
+    // BLE 活动（Vokie 语音流、审批 busy 等）同步续期底座的闲置计时，
+    // 否则设备正在被主机使用时也会被底座的 1 小时深度休眠掐断。
+    app_registry_keep_awake();
     portENTER_CRITICAL(&s_idle_mux);
     s_idle_since_s = now_s();
     portEXIT_CRITICAL(&s_idle_mux);
@@ -86,7 +93,13 @@ static void set_refresh_slowed(bool slow)
 static void apply_power_state(bool on)
 {
     s_standby = on;
-    bsp_display_backlight(on ? 50 : 100);
+    if (on) {
+        bsp_display_backlight(50);
+    } else {
+        // 先复位底座的闲置调光标志再设 100%，否则底座以为还在调光态。
+        app_registry_backlight_restore();
+        bsp_display_backlight(100);
+    }
     wb_link_set_power_mode(on);
     ESP_LOGI(TAG, "%s：背光 %d%%，BLE %s",
              on ? "进入待机" : "退出待机", on ? 50 : 100, on ? "省电档" : "正常档");
@@ -162,4 +175,6 @@ void wb_power_tick(void)
             if (s_ui_cb) s_ui_cb(true);
         }
     }
+    // 10 分钟压暗与 1 小时深度休眠统一由底座 app_registry_tick 负责：
+    // 这里只需保证 idle_reset() 把 BLE 活动同步进底座的闲置计时。
 }
