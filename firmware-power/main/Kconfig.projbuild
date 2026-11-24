@@ -32,15 +32,30 @@ config POWER_BACKLIGHT
     default 80
     range 5 100
 
+config POWER_DIM_MS
+    int "Dim backlight after idle (ms, 0 = never)"
+    default 600000
+    range 0 7200000
+    help
+        First idle stage. After this long without a key press the backlight drops
+        to POWER_DIM_BACKLIGHT. Must be smaller than POWER_SCREEN_OFF_MS to be
+        useful; 0 disables dimming and jumps straight to the screen-off stage.
+
+config POWER_DIM_BACKLIGHT
+    int "Dimmed backlight percent (0-100)"
+    default 20
+    range 1 90
+
 config POWER_SCREEN_OFF_MS
     int "Screen off after idle (ms, 0 = never)"
-    default 30000
-    range 0 600000
+    default 3600000
+    range 0 7200000
     help
-        How long the board waits without any key press before turning the
-        backlight off. 0 disables the feature. Recording never sleeps the screen.
-        Any key press wakes it; that press does not also switch layout or record,
-        so waking never triggers an accidental action.
+        Second idle stage. After this long without a key press the backlight goes
+        fully off and the render loop drops to a 500 ms heartbeat. 0 disables it.
+        Recording never dims or sleeps the screen. Any key press wakes it; that
+        press does not also switch layout or record, so waking never triggers an
+        accidental action.
 
 config POWER_VOKIE_HOST
     string "Vokie plugin host (PC LAN IP)"

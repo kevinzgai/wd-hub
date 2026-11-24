@@ -23,10 +23,19 @@ ESP32-S3（星智 1.54TFT，240×240）独立固件。两条链路并行，互�
 原来的「长按循环背光」已取消 —— 它和「按住说话」抢同一个手势，长按会先把灯调了
 再说不出话。亮度固定为 `CONFIG_POWER_BACKLIGHT`。
 
-## 熄屏
+## 熄屏 / 变暗
 
-空闲 `CONFIG_POWER_SCREEN_OFF_MS`（默认 30000 ms，0 = 关闭）后关背光，同时把 LVGL
-心跳从 20 ms 放宽到 500 ms、停掉功率数据刷新。录音期间不熄屏。
+空闲分两级降下去，两级的计时都从最后一次按键算：
+
+| 阶段 | 空闲时长 | 背光 | 渲染 |
+|---|---|---|---|
+| 正常 | — | 80% | 20 ms 一帧 |
+| 变暗 | `CONFIG_POWER_DIM_MS`（默认 600000 ms = 10 分钟） | `CONFIG_POWER_DIM_BACKLIGHT`（默认 20%） | 100 ms 一帧 |
+| 熄灭 | `CONFIG_POWER_SCREEN_OFF_MS`（默认 3600000 ms = 1 小时） | 0 | 500 ms 心跳，停掉数据刷新 |
+
+计时都从最后一次按键算起，不是从上一级算起 —— 变暗那一刻不会把熄屏的倒计时重新拨回去。
+任一级期间录音都不生效（录音时不会变暗也不会熄屏）。任一级状态下按一下按键只负责点亮，
+不会顺带切版式或开始录音。
 
 这是这台设备最划算的省电手段：背光 80% 约 25 mA，占整机四分之一，而换 BLE 只省
 13 mA 还要自带 native helper（Vokie 的 BLE 适配目前只有 macOS 后端）。
@@ -42,7 +51,9 @@ CONFIG_POWER_VOKIE_PORT=8767
 CONFIG_POWER_VOKIE_PATH="/vokie"
 CONFIG_POWER_MIC_GAIN=400                    # 嫌小就调大，爆音就调小
 CONFIG_POWER_BACKLIGHT=80                    # 亮屏亮度（0-100）
-CONFIG_POWER_SCREEN_OFF_MS=30000              # 空闲熄屏；0 = 不熄屏
+CONFIG_POWER_DIM_MS=600000                   # 空闲 10 分钟变暗；0 = 不变暗
+CONFIG_POWER_DIM_BACKLIGHT=20                # 变暗后的亮度
+CONFIG_POWER_SCREEN_OFF_MS=3600000           # 空闲 1 小时熄屏；0 = 不熄屏
 ```
 
 ## 编译与烧录

@@ -44,31 +44,43 @@ static int64_t now_ms(void)
     return (int64_t)(esp_timer_get_time() / 1000);
 }
 
-// ---------------------------------------------------------------- 熄屏
-// 电池供电时背光是最大单项负载（80% 亮度约 25 mA）。空闲一段时间后关掉背光，
-// 是这台设备成本最低的省电手段 —— 不需要碰无线，也不需要改协议。
+// ---------------------------------------------------------------- 熄屏 / 变暗
+// 电池供电时背光是最大单项负载（80% 亮度约 25 mA）。空闲分两级降下去：
+// 先变暗（还看得见，走过去瞄一眼就够），再彻底关掉。
+// 两级都不碰无线、不改协议，是这台设备成本最低的省电手段。
+enum screen_stage { SCR_ON = 0, SCR_DIM, SCR_OFF };
+
 static std::atomic<int64_t> s_last_active_ms{0};
-static std::atomic<bool>    s_screen_on{true};
+static std::atomic<int>     s_screen{SCR_ON};
+
+static int screen_backlight_for(int stage)
+{
+    if (stage == SCR_OFF) return 0;
+    if (stage == SCR_DIM) return CONFIG_POWER_DIM_BACKLIGHT;
+    return CONFIG_POWER_BACKLIGHT;
+}
+
+static void screen_set(int stage)
+{
+    int prev = s_screen.exchange(stage);
+    if (prev == stage) return;
+    board_display_backlight_set(screen_backlight_for(stage));
+    ESP_LOGI(TAG, "屏幕%s（空闲超时，背光 %d%%）",
+             stage == SCR_OFF ? "熄灭" : (stage == SCR_DIM ? "变暗" : "唤醒"),
+             screen_backlight_for(stage));
+}
 
 static void screen_wake(void)
 {
-    if (s_screen_on.exchange(true)) return;   // 已经亮着，不重复设背光
     s_last_active_ms = now_ms();
-    board_display_backlight_set(CONFIG_POWER_BACKLIGHT);
-    ESP_LOGI(TAG, "屏幕唤醒");
+    screen_set(SCR_ON);
 }
 
-static void screen_sleep(void)
-{
-    if (!s_screen_on.exchange(false)) return;
-    board_display_backlight_set(0);
-    ESP_LOGI(TAG, "屏幕熄灭（空闲超时）");
-}
-
-// 有人操作：重置空闲计时。
+// 有人操作：重置空闲计时。变暗后重新亮起来，不算「刚唤醒」以外的额外动作。
 static void touch_activity(void)
 {
     s_last_active_ms = now_ms();
+    if (s_screen.load() != SCR_ON) screen_set(SCR_ON);
 }
 
 static void consume_keys(void)
@@ -110,7 +122,8 @@ static void lvgl_task(void *)
         const bool recording = (vokie_voice_state() == VOKIE_REC);
         if (recording) touch_activity();   // 录音期间绝不熄屏，否则不知道在录
 
-        if (!s_screen_on.load()) {
+        const int stage = s_screen.load();
+        if (stage == SCR_OFF) {
             // 熄屏：心跳从 20 ms 放宽到 500 ms，数据刷新和重绘全部停掉。
             // 保留心跳是为了唤醒时 LVGL 的状态机不用重建，代价几乎为零。
             lv_timer_handler();
@@ -118,8 +131,9 @@ static void lvgl_task(void *)
             continue;
         }
 
+        // 变暗时没人看细节，100 ms 一帧肉眼分不出来，顺带把 CPU 占用降下来。
         lv_timer_handler();
-        vTaskDelay(pdMS_TO_TICKS(20));
+        vTaskDelay(pdMS_TO_TICKS(stage == SCR_DIM ? 100 : 20));
         if (++tick % 10 == 0) {   // 200ms 刷一次数据，够跟 2s 的采样周期
             power_data_t d;
             power_client_copy(&d);
@@ -128,9 +142,14 @@ static void lvgl_task(void *)
             power_view_refresh(&d, power_client_wifi_connected(), now_ms(), &bat);
         }
 
-        if (CONFIG_POWER_SCREEN_OFF_MS > 0 && !recording &&
-            now_ms() - s_last_active_ms.load() >= CONFIG_POWER_SCREEN_OFF_MS) {
-            screen_sleep();
+        if (!recording) {
+            const int64_t idle = now_ms() - s_last_active_ms.load();
+            if (CONFIG_POWER_SCREEN_OFF_MS > 0 && idle >= CONFIG_POWER_SCREEN_OFF_MS) {
+                screen_set(SCR_OFF);
+            } else if (stage == SCR_ON && CONFIG_POWER_DIM_MS > 0 &&
+                       idle >= CONFIG_POWER_DIM_MS) {
+                screen_set(SCR_DIM);
+            }
         }
     }
 }
@@ -156,15 +175,13 @@ static void button_task(void *)
 
         if (pressed) {
             if (!prev) {
-                // 刚按下：先记一次活动，再判断是不是在唤醒。
-                // 唤醒那一下必须被吞掉 —— 否则灭屏时想看一眼电量，
-                // 结果顺手切了版式，甚至长按就录了音。
+                // 先看按下之前是不是暗着/灭着，再记活动 —— touch_activity 会顺手点亮，
+                // 顺序反了就永远判不出「唤醒那一下」。
+                // 唤醒那一下必须被吞掉：否则暗屏时想看一眼电量，结果顺手切了版式，
+                // 长按甚至直接开始录音。
+                wake_only = (s_screen.load() != SCR_ON);
                 touch_activity();
-                wake_only = !s_screen_on.load();
-                if (wake_only) {
-                    screen_wake();
-                    ESP_LOGI(TAG, "按键唤醒屏幕，本次不触发动作");
-                }
+                if (wake_only) ESP_LOGI(TAG, "按键唤醒屏幕，本次不触发动作");
             }
             held_ms += 20;
             if (!wake_only) {
