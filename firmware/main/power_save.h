@@ -13,10 +13,12 @@
  * 三级状态
  * --------
  *   ACTIVE  正常工作，全速
- *   LIGHT   轻度省电：空闲 3 分钟。背光 30% + 切到待机屏（像素眼睛）。
+ *   LIGHT   轻度省电：空闲 10 分钟。背光 30% + 切到待机屏（像素眼睛）。
  *           还是 5 秒拉数据 —— 用户可能随时回来，数据得是新的。
- *   DEEP    深度省电：空闲 10 分钟。背光 5% + WiFi 最大省电
+ *   DEEP    休眠：空闲 60 分钟。背光全灭 + WiFi 最大省电
  *           + 拉取间隔拉到 60 秒 + LVGL 帧率降到 500ms。
+ *           连接不断，按一下键毫秒级回来，不是 esp_deep_sleep
+ *           （唯一一颗键在 GPIO0 strapping 脚上，深睡会被叫成下载模式）。
  *
  * 为什么不用 esp_pm 动态调频
  * --------------------------
@@ -46,8 +48,8 @@
 
 typedef enum {
     POWER_ACTIVE = 0,   // 全速
-    POWER_LIGHT,        // 轻度省电（空闲 3 分钟）
-    POWER_DEEP,         // 深度省电（空闲 10 分钟）
+    POWER_LIGHT,        // 轻度省电（空闲 10 分钟）
+    POWER_DEEP,         // 休眠（空闲 60 分钟）
 } power_level_t;
 
 /* 初始化。必须在 board_display_init / wifi_mgr_begin 之后调用 —— 
@@ -96,5 +98,5 @@ uint32_t power_save_poll_ms(void);
 /* LVGL 主循环最长等待（毫秒）。ACTIVE 50，LIGHT 100，DEEP 500。 */
 uint32_t power_save_lvgl_max_wait_ms(void);
 
-/* 背光百分比。ACTIVE 由用户档位决定（不走这里），LIGHT 30，DEEP 5。 */
+/* 背光百分比。ACTIVE 由用户档位决定（不走这里），LIGHT 30，DEEP 0（全灭）。 */
 uint32_t power_save_backlight_pct(void);

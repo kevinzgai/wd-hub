@@ -18,7 +18,9 @@ static const char *TAG = "power";
 
 /* ---- 各级参数。改省电效果就改这张表，别去各模块里改常量 ---- */
 #define LIGHT_BRIGHT_PCT   30
-#define DEEP_BRIGHT_PCT     5
+// 休眠档背光全灭（原为 5%）。5% 在暗房里是一层可见的灰光，
+// 既然这一档叫「休眠」，就灭干净；唤醒毫秒级，不需要留微光暗示「我还在」。
+#define DEEP_BRIGHT_PCT     0
 #define POLL_NORMAL_MS   (5 * 1000)
 #define POLL_DEEP_MS    (60 * 1000)
 #define LVGL_WAIT_ACTIVE_MS   50
