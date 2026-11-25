@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "lvgl.h"
+#include "power_eyes.h"
 
 LV_FONT_DECLARE(font_cn_12);
 LV_FONT_DECLARE(font_cn_16);
@@ -59,6 +60,14 @@ lv_obj_t *s_full_only[20];
 lv_obj_t *s_mini_only[4];
 int  s_full_n, s_mini_n;
 bool s_compact;
+
+// 待机态：数据控件全藏，屏上只剩顶栏（状态点 + 电量）和一对琥珀眼睛。
+// 用"藏数据"而不是"盖一层全屏黑"：顶栏的状态和电量在变暗时仍然值得瞄一眼，
+// 盖住等于把人最想确认的两件事藏起来。
+bool s_standby;
+
+// 眼睛的容器。单独一层，方便整块显隐；眼睛画布由 power_eyes 建在它里面。
+lv_obj_t *s_eyes_box;
 
 // 录音浮层。整屏覆盖，不参与 compact 切换 —— 录音时用户只需要看这一件事。
 lv_obj_t *s_voice, *s_voice_dot, *s_voice_title, *s_voice_time, *s_voice_hint;
@@ -114,13 +123,15 @@ void set_text(lv_obj_t *o, const char *t)
 
 void apply_mode(void)
 {
+    // 待机态优先级最高：两组数据控件全部藏掉，只留顶栏和眼睛。
+    // 这里不 return，是因为 s_standby 关掉时要靠同一条路径把版式原样还回来。
     for (int i = 0; i < s_full_n; i++) {
         lv_obj_remove_flag(s_full_only[i], LV_OBJ_FLAG_HIDDEN);
-        if (s_compact) lv_obj_add_flag(s_full_only[i], LV_OBJ_FLAG_HIDDEN);
+        if (s_standby || s_compact) lv_obj_add_flag(s_full_only[i], LV_OBJ_FLAG_HIDDEN);
     }
     for (int i = 0; i < s_mini_n; i++) {
         lv_obj_remove_flag(s_mini_only[i], LV_OBJ_FLAG_HIDDEN);
-        if (!s_compact) lv_obj_add_flag(s_mini_only[i], LV_OBJ_FLAG_HIDDEN);
+        if (s_standby || !s_compact) lv_obj_add_flag(s_mini_only[i], LV_OBJ_FLAG_HIDDEN);
     }
 }
 
@@ -258,6 +269,20 @@ void power_view_build(void)
     // ---- 页脚（两种模式共用）----
     s_foot = mk_label(s_scr, "--", &font_cn_12, C_DIM, PAD, 222, CW);
 
+    // ---- 待机眼睛层（在语音浮层之前建 = 语音仍然压在最上面）----
+    // 容器铺满整屏但不填色：眼睛画布自己定位，顶栏在它下层仍然可见。
+    s_eyes_box = lv_obj_create(s_scr);
+    lv_obj_remove_style_all(s_eyes_box);
+    lv_obj_set_pos(s_eyes_box, 0, 0);
+    lv_obj_set_size(s_eyes_box, SCR_W, SCR_W);
+    lv_obj_add_flag(s_eyes_box, LV_OBJ_FLAG_HIDDEN);
+
+    if (!power_eyes_build(s_eyes_box)) {
+        // PSRAM 分配失败：退化成一行文字，不把整机拖下水。
+        mk_label(s_eyes_box, "待机", &font_cn_16, C_MUTED, 0, 112, SCR_W,
+                 LV_TEXT_ALIGN_CENTER);
+    }
+
     // ---- 语音浮层（最后创建 = 画在最上层）----
     // 深底整屏覆盖：录音时需要绝对优先的视觉反馈，压暗底下的功率信息即可，
     // 不重排任何原有控件。
@@ -372,6 +397,29 @@ void power_view_toggle_compact(void)
 bool power_view_is_compact(void)
 {
     return s_compact;
+}
+
+void power_view_set_standby(int stage)
+{
+    // stage: 0 正常 / 1 变暗 / 2 熄屏。调用方保证在 LVGL 任务里。
+    static int s_last_stage = -1;
+    if (stage == s_last_stage) return;
+    s_last_stage = stage;
+    if (!s_eyes_box) return;      // 建屏还没跑完（开机早期）
+
+    const bool on = (stage != 0);
+    if (s_standby != on) {
+        s_standby = on;
+        apply_mode();             // 藏 / 还数据控件
+    }
+    if (on) lv_obj_remove_flag(s_eyes_box, LV_OBJ_FLAG_HIDDEN);
+    else    lv_obj_add_flag(s_eyes_box, LV_OBJ_FLAG_HIDDEN);
+
+    /* 只有变暗档让眼睛跑。熄屏时背光已经是 0，动画一帧都看不见，
+     * 再算就是白烧 CPU —— 这台设备省电的整套逻辑都建立在
+     * "看不见的像素不算"上，这里不能破例。 */
+    if (stage == 1) power_eyes_enter();
+    else            power_eyes_leave();
 }
 
 void power_view_set_voice(int kind, int elapsed_ms)

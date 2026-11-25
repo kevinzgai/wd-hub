@@ -6,6 +6,7 @@ idf_component_register(
         "board_display.cpp"
         "power_client.cpp"
         "power_view.cpp"
+        "power_eyes.c"
         "ws_client.cpp"
         "vokie_voice.cpp"
         "battery.cpp"

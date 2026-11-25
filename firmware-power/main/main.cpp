@@ -115,6 +115,7 @@ static void update_voice_ui(void)
 static void lvgl_task(void *)
 {
     int tick = 0;
+    int ui_stage = -1;   // 上次同步给视图层的屏幕档位
     for (;;) {
         consume_keys();
         update_voice_ui();
@@ -123,6 +124,15 @@ static void lvgl_task(void *)
         if (recording) touch_activity();   // 录音期间绝不熄屏，否则不知道在录
 
         const int stage = s_screen.load();
+
+        /* 档位变了才通知视图层。放在这里而不是 screen_set() 里面：
+         * screen_set 会被 button_task 调到（按键唤醒那条路），
+         * 而视图层只能在 LVGL 任务里碰 —— 跨任务动 LVGL 会踩到绘制中的状态。 */
+        if (stage != ui_stage) {
+            ui_stage = stage;
+            power_view_set_standby(stage);
+        }
+
         if (stage == SCR_OFF) {
             // 熄屏：心跳从 20 ms 放宽到 500 ms，数据刷新和重绘全部停掉。
             // 保留心跳是为了唤醒时 LVGL 的状态机不用重建，代价几乎为零。
@@ -131,9 +141,10 @@ static void lvgl_task(void *)
             continue;
         }
 
-        // 变暗时没人看细节，100 ms 一帧肉眼分不出来，顺带把 CPU 占用降下来。
+        // 变暗时没人看细节，60 ms 一帧（≈16fps）足够：数据本来 2 秒才更新一次，
+        // 而眼睛眨眼全程 200 ms，用 100 ms 只剩两帧，会变成卡顿的翻页。
         lv_timer_handler();
-        vTaskDelay(pdMS_TO_TICKS(stage == SCR_DIM ? 100 : 20));
+        vTaskDelay(pdMS_TO_TICKS(stage == SCR_DIM ? 60 : 20));
         if (++tick % 10 == 0) {   // 200ms 刷一次数据，够跟 2s 的采样周期
             power_data_t d;
             power_client_copy(&d);
