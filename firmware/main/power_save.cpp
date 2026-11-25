@@ -18,14 +18,20 @@ static const char *TAG = "power";
 
 /* ---- 各级参数。改省电效果就改这张表，别去各模块里改常量 ---- */
 #define LIGHT_BRIGHT_PCT   30
-// 休眠档背光全灭（原为 5%）。5% 在暗房里是一层可见的灰光，
-// 既然这一档叫「休眠」，就灭干净；唤醒毫秒级，不需要留微光暗示「我还在」。
-#define DEEP_BRIGHT_PCT     0
+// 休眠档背光 5%，不是全灭。
+//
+// 这一档的屏幕内容就是**一对睡着的眼睛**（待机屏），全灭等于把眼睛一起关掉，
+// 「休眠」看起来就成了「关机」。5% 在暗房里只是一层微光，但足够让眼睛还在，
+// 也足够走过去瞄一眼「它还活着」。代价约 1~2 mA，相比整机 60 mA 可以忽略。
+#define DEEP_BRIGHT_PCT     5
 #define POLL_NORMAL_MS   (5 * 1000)
 #define POLL_DEEP_MS    (60 * 1000)
 #define LVGL_WAIT_ACTIVE_MS   50
 #define LVGL_WAIT_LIGHT_MS   100
-#define LVGL_WAIT_DEEP_MS    500
+// ⚠ 不能拉到 500ms。眼睛动画每帧按**真实经过时间**推进，但上界卡在
+// EYE_SLIDE_MAX_MS=250ms：超过就按 50ms 算，于是 2fps 会变成十倍慢动作
+// （200ms 的眨眼拖成 2 秒）。150ms 刚好在上界内，6.7fps 的呼吸和眨眼都够看。
+#define LVGL_WAIT_DEEP_MS    150
 
 static volatile power_level_t s_level = POWER_ACTIVE;
 

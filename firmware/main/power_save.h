@@ -15,8 +15,10 @@
  *   ACTIVE  正常工作，全速
  *   LIGHT   轻度省电：空闲 10 分钟。背光 30% + 切到待机屏（像素眼睛）。
  *           还是 5 秒拉数据 —— 用户可能随时回来，数据得是新的。
- *   DEEP    休眠：空闲 60 分钟。背光全灭 + WiFi 最大省电
- *           + 拉取间隔拉到 60 秒 + LVGL 帧率降到 500ms。
+ *   DEEP    休眠：空闲 60 分钟。背光 5% + WiFi 最大省电
+ *           + 拉取间隔拉到 60 秒 + LVGL 帧率降到 150ms。
+ *           屏幕内容仍是待机眼睛屏 —— 5% 是刻意留的微光，灭干净等于
+ *           把这对眼睛也关掉，"休眠"就变成"关机"了。
  *           连接不断，按一下键毫秒级回来，不是 esp_deep_sleep
  *           （唯一一颗键在 GPIO0 strapping 脚上，深睡会被叫成下载模式）。
  *
@@ -98,5 +100,5 @@ uint32_t power_save_poll_ms(void);
 /* LVGL 主循环最长等待（毫秒）。ACTIVE 50，LIGHT 100，DEEP 500。 */
 uint32_t power_save_lvgl_max_wait_ms(void);
 
-/* 背光百分比。ACTIVE 由用户档位决定（不走这里），LIGHT 30，DEEP 0（全灭）。 */
+/* 背光百分比。ACTIVE 由用户档位决定（不走这里），LIGHT 30，DEEP 5。 */
 uint32_t power_save_backlight_pct(void);
