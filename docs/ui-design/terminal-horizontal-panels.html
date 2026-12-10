@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>横向大屏 · 面板常态</title>
+<style>
+/* ============================================================
+   Spotify 设计系统 · 横向大屏终端
+   炭黑 #121212 + 单一品牌绿 #1ed760，全胶囊几何、大写按钮。
+   四面板并排常显（配额/运行/会话/消耗），不再翻页；
+   提问、审批以弹窗覆盖；空闲 3 分钟进待机屏。
+   ============================================================ */
+:root{
+  --bg:#121212; --panel:#181818; --panel2:#1f1f1f; --raise:#252525;
+  --line:#2a2a2a; --line2:#252525;
+  --ink:#ffffff; --dim:#cbcbcb; --dim2:#b3b3b3; --dim3:#7c7c7c;
+  --green:#1ed760;
+  --green-bg:rgba(30,215,96,.12); --green-line:rgba(30,215,96,.45);
+  --warn:#ffa42b; --warn-bg:rgba(255,164,43,.12); --warn-line:rgba(255,164,43,.42);
+  --err:#f3727f; --err-bg:rgba(243,114,127,.12);
+  --font:"CircularSp","Circular",Inter,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --r:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#0a0a0a;color:var(--ink);font-family:var(--font);
+  -webkit-font-smoothing:antialiased;overflow:hidden}
+#stage{height:100%;display:flex;align-items:center;justify-content:center;padding:10px}
+#screen{
+  width:min(100%,1100px); height:min(100%,640px);
+  background:var(--bg); border-radius:16px; overflow:hidden;
+  display:flex; flex-direction:column; position:relative;
+  box-shadow:0 0 0 1px var(--line),0 30px 80px -30px rgba(0,0,0,.95);
+  min-height:0;
+}
+/* ---------- 顶栏 ---------- */
+#top{flex:0 0 auto;display:flex;align-items:center;gap:14px;
+  padding:12px 18px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+.logo{width:26px;height:26px;border-radius:50%;background:var(--green);
+  display:grid;place-items:center;flex:0 0 auto}
+.logo svg{width:14px;height:14px;fill:none;stroke:#121212;stroke-width:2.2;stroke-linecap:round}
+.bname{font-size:14px;font-weight:700;letter-spacing:-.01em}
+.bname small{display:block;font-size:9px;font-weight:400;color:var(--dim3);
+  letter-spacing:.14em;text-transform:uppercase;margin-top:1px}
+#conn{display:inline-flex;align-items:center;gap:7px;
+  font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  padding:6px 13px;border-radius:999px;background:var(--panel2);color:var(--dim2);
+  border:1px solid transparent;flex:0 0 auto}
+#conn .d{width:6px;height:6px;border-radius:50%;background:var(--dim3);flex:0 0 auto}
+#conn.on{color:var(--green);background:var(--green-bg)}
+#conn.on .d{background:var(--green);box-shadow:0 0 0 3px rgba(30,215,96,.18)}
+#conn.off{color:var(--err);background:var(--err-bg)}
+#conn.off .d{background:var(--err)}
+.right{margin-left:auto;display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;
+  padding:5px 11px;border-radius:999px;background:var(--panel2);color:var(--dim2)}
+.pill b{color:var(--ink);font-weight:700}
+#clock{font-variant-numeric:tabular-nums}
+/* ---------- 主体三列 ---------- */
+#body{flex:1 1 auto;min-height:0;display:grid;
+  grid-template-columns:270px minmax(0,1fr) 290px;gap:12px;padding:12px 14px}
+.col{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+.card{background:var(--panel);border-radius:var(--r);padding:12px 14px;
+  display:flex;flex-direction:column;min-height:0}
+.card.grow{flex:1 1 auto}
+.chd{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex:0 0 auto}
+.chd .t{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dim3)}
+.chd .sp{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--dim2)}
+.chd .sp b{color:var(--ink)}
+/* 配额环 */
+.quotabox{display:flex;align-items:center;gap:14px;flex:0 0 auto}
+.arc{width:96px;height:96px;border-radius:50%;flex:0 0 auto;position:relative;
+  background:conic-gradient(var(--green) calc(var(--p,0)*1%), var(--panel2) 0);
+  display:grid;place-items:center;transition:background .5s ease}
+.arc::after{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--panel)}
+.arc .pct{position:relative;z-index:1;font-size:20px;font-weight:700;
+  font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--green)}
+.arc.lv1{background:conic-gradient(var(--warn) calc(var(--p,0)*1%), var(--panel2) 0)}
+.arc.lv1 .pct{color:var(--warn)}
+.arc.lv2{background:conic-gradient(var(--err) calc(var(--p,0)*1%), var(--panel2) 0)}
+.arc.lv2 .pct{color:var(--err)}
+.qmeta{min-width:0;flex:1 1 auto}
+.qmeta .lb{font-size:10px;color:var(--dim3);letter-spacing:.1em;text-transform:uppercase}
+.qnum{font-size:30px;font-weight:700;letter-spacing:-.045em;line-height:1.05;
+  font-variant-numeric:tabular-nums;margin:1px 0 6px}
+.qkv{display:flex;gap:12px;font-size:11px;color:var(--dim3)}
+.qkv b{display:block;color:var(--ink);font-family:var(--mono);font-size:12px;
+  font-weight:700;margin-top:1px}
+/* 会话 */
+.sess{display:flex;flex-direction:column;gap:7px;overflow:hidden;flex:1 1 auto;min-height:0}
+.srow{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;
+  align-items:center;gap:10px;padding:10px 13px;border-radius:999px;background:var(--panel2);
+  box-shadow:rgb(18,18,18) 0 1px 0,rgb(124,124,124) 0 0 0 1px inset;
+  transition:box-shadow .2s,background .2s}
+.srow.active{box-shadow:rgb(18,18,18) 0 1px 0,var(--green-line) 0 0 0 1px inset;background:#192b20}
+.srow.needs{box-shadow:rgb(18,18,18) 0 1px 0,var(--warn-line) 0 0 0 1px inset;background:#2b2418}
+.srow .no{font-family:var(--mono);font-size:11px;color:var(--dim3);font-weight:700;width:14px}
+.srow .st{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  padding:4px 9px;border-radius:999px;background:#2a2a2a;color:var(--dim2);white-space:nowrap}
+.srow.active .st{background:rgba(30,215,96,.16);color:var(--green)}
+.srow.needs .st{background:rgba(255,164,43,.16);color:var(--warn)}
+.srow .txt{min-width:0}
+.srow .nm{display:block;font-size:12.5px;font-weight:700;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .sub{display:block;font-size:10.5px;color:var(--dim3);font-family:var(--mono);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+.srow .sub.warn{color:var(--warn)}
+.srow .ck{font-family:var(--mono);font-size:11.5px;color:var(--green);font-weight:700;white-space:nowrap}
+/* 运行详情 */
+.runstage{display:flex;align-items:center;gap:10px;padding:9px 13px;border-radius:999px;
+  background:#192b20;box-shadow:rgb(18,18,18) 0 1px 0,var(--green-line) 0 0 0 1px inset;
+  flex:0 0 auto}
+.runstage .dot2{width:7px;height:7px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 0 3px rgba(30,215,96,.16);flex:0 0 auto}
+.runstage .lbl{font-size:11px;font-weight:700;color:var(--green);letter-spacing:.04em}
+.runstage .el{margin-left:auto;font-family:var(--mono);font-size:15px;font-weight:700;
+  color:var(--ink);font-variant-numeric:tabular-nums}
+.runrow{display:flex;justify-content:space-between;gap:8px;font-size:11px;margin-top:8px}
+.runrow .k{color:var(--dim3);flex:0 0 auto}
+.runrow .v{color:var(--ink);font-weight:700;font-family:var(--mono);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62%;text-align:right}
+/* 今日消耗 */
+.usehead{display:flex;align-items:baseline;gap:8px;flex:0 0 auto}
+.usenum{font-size:29px;font-weight:700;letter-spacing:-.045em;line-height:1;
+  font-variant-numeric:tabular-nums}
+.usehead .u{font-size:11px;color:var(--dim3);font-weight:700}
+.usemeta{display:flex;gap:12px;font-size:10.5px;color:var(--dim3);margin-top:5px;flex:0 0 auto}
+.usemeta b{color:var(--green);font-family:var(--mono);font-weight:700}
+.mbar{display:flex;flex-direction:column;gap:9px;margin-top:11px;overflow:hidden;flex:1 1 auto;min-height:0}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) 52px 44px;align-items:center;gap:8px;font-size:10.5px}
+.mrow .mn{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}
+.mrow .mt{height:5px;border-radius:999px;background:#2a2a2a;overflow:hidden}
+.mrow .mt i{display:block;height:100%;border-radius:999px;background:var(--green);width:0;transition:width .5s ease}
+.mrow .mv{text-align:right;color:var(--green);font-family:var(--mono);font-weight:700;
+  font-variant-numeric:tabular-nums}
+.mrow.other .mt i{background:#4a4a4a}
+.mrow.other .mv{color:var(--dim2)}
+.empty{color:var(--dim3);font-size:11px;text-align:center;margin:auto;padding:10px 0}
+/* 管线摘要 */
+.pipe{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;
+  align-items:center;font-size:10.5px}
+.prow .pn{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .pc{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  padding:2px 7px;border-radius:999px;background:#2a2a2a;color:var(--dim3);white-space:nowrap}
+.prow .pv{font-family:var(--mono);color:var(--green);font-weight:700;
+  font-variant-numeric:tabular-nums}
+/* ---------- 底栏 ---------- */
+#bottom{flex:0 0 auto;display:flex;align-items:center;gap:10px;
+  padding:9px 18px;border-top:1px solid var(--line);
+  font-family:var(--mono);font-size:10.5px;color:var(--dim3)}
+#dot{width:6px;height:6px;border-radius:50%;background:var(--dim3);flex:0 0 auto}
+#dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(30,215,96,.16)}
+#log{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend{display:flex;gap:12px;flex:0 0 auto;font-size:10px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:6px;height:6px;border-radius:50%;display:block}
+/* ---------- 弹窗 ---------- */
+#ask{position:absolute;inset:0;z-index:40;display:none;
+  align-items:center;justify-content:center;padding:26px;
+  background:rgba(0,0,0,.72);backdrop-filter:blur(6px)}
+#ask.show{display:flex}
+.modal{width:min(100%,560px);max-height:100%;background:var(--panel);border-radius:18px;
+  padding:20px 22px;display:flex;flex-direction:column;gap:13px;
+  box-shadow:0 0 0 1px var(--line),0 30px 70px -20px rgba(0,0,0,.9);overflow:hidden}
+.mhd{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+.ibadge{font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  padding:5px 11px;border-radius:999px;background:var(--green-bg);color:var(--green)}
+.ibadge.warn{background:var(--warn-bg);color:var(--warn)}
+.ibadge.err{background:var(--err-bg);color:var(--err)}
+.mhd .id{font-family:var(--mono);font-size:11px;color:var(--dim3);margin-left:auto}
+#askTool{font-family:var(--mono);font-size:10.5px;color:var(--dim3);flex:0 0 auto}
+#askText{font-size:15px;line-height:1.5;font-weight:700;letter-spacing:-.01em;
+  padding:14px 16px;border-radius:var(--r);background:var(--panel2);flex:0 0 auto}
+#opts{display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1 1 auto;min-height:0}
+.opt{display:flex;align-items:center;gap:11px;padding:11px 15px;border-radius:999px;
+  background:var(--panel2);font-size:12.5px;color:var(--dim);cursor:pointer;
+  box-shadow:rgb(18,18,18) 0 1px 0,rgb(124,124,124) 0 0 0 1px inset;
+  transition:box-shadow .16s,background .16s,color .16s;user-select:none;flex:0 0 auto}
+.opt:hover{background:#242424;color:var(--ink)}
+.opt.sel{background:#192b20;color:var(--ink);
+  box-shadow:rgb(18,18,18) 0 1px 0,var(--green) 0 0 0 1.5px inset}
+.opt .box{width:16px;height:16px;border-radius:50%;flex:0 0 auto;
+  box-shadow:inset 0 0 0 1.5px var(--dim3);display:grid;place-items:center;
+  font-size:10px;color:#121212;transition:.16s}
+.opt.sel .box{background:var(--green);box-shadow:none}
+.mfoot{display:flex;gap:10px;flex:0 0 auto;margin-top:2px}
+.btn{flex:1;padding:12px;text-align:center;border-radius:999px;cursor:pointer;
+  font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  transition:filter .15s,background .15s;user-select:none}
+.btn.go{background:var(--green);color:#121212}
+.btn.go:hover{filter:brightness(1.08)}
+.btn.skip{background:transparent;color:var(--dim2);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.skip:hover{background:var(--panel2);color:var(--ink)}
+.btn:active{transform:scale(.985)}
+.hintline{font-size:10.5px;color:var(--dim3);text-align:center;flex:0 0 auto}
+/* ---------- 待机屏 ---------- */
+#standby{position:absolute;inset:0;z-index:50;display:none;
+  flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  background:#000;color:var(--ink)}
+#standby.show{display:flex}
+#sbTime{font-size:64px;font-weight:700;letter-spacing:-.06em;
+  font-variant-numeric:tabular-nums;line-height:1}
+#sbDate{font-size:13px;color:var(--green);letter-spacing:.14em;
+  text-transform:uppercase;margin-top:8px}
+#sbStatus{font-size:12px;color:var(--dim3);margin-top:2px}
+#sbBatt{position:absolute;top:16px;right:20px;font-family:var(--mono);
+  font-size:12px;color:var(--dim2)}
+#sbHint{position:absolute;bottom:18px;font-size:11px;color:#4a4a4a}
+/* ---------- 响应式：横屏三列 / 竖屏单列紧凑 ---------- */
+/* 竖屏（手机拿在手里）：单列纵向滚动，卡片压扁，一屏看到更多 */
+@media (orientation:portrait){
+  #stage{padding:8px}
+  #screen{height:100%;width:100%;border-radius:14px}
+  #body{
+    grid-template-columns:1fr;
+    grid-auto-rows:min-content;
+    overflow-y:auto; overflow-x:hidden;
+    gap:9px; padding:10px;
+    -webkit-overflow-scrolling:touch;
+  }
+  #body::-webkit-scrollbar{width:0}
+  .col{gap:9px;min-height:0}
+  .card{padding:10px 12px}
+  .card.grow{flex:0 0 auto}
+  .arc{width:70px;height:70px}
+  .arc::after{inset:7px}
+  .arc .pct{font-size:16px}
+  .qnum{font-size:24px}
+  .usenum{font-size:24px}
+  .chd{margin-bottom:8px}
+  /* 会话行压紧，4 条一屏能看全 */
+  .srow{padding:8px 12px;gap:8px}
+  .srow .nm{font-size:12px}
+  .sess{gap:6px;overflow:visible}
+  .mbar{gap:7px}
+  /* 顶栏紧凑 */
+  #top{padding:9px 12px;gap:9px}
+  .bname small{display:none}
+  .right{gap:6px}
+  .pill{padding:4px 9px;font-size:10px}
+  #conn{padding:5px 10px;font-size:10px}
+  /* 弹窗：竖屏改底部抽屉，拇指更容易够到 */
+  #ask{padding:0;align-items:flex-end}
+  .modal{
+    width:100%;border-radius:18px 18px 0 0;
+    padding:16px 16px calc(16px + env(safe-area-inset-bottom));
+    max-height:82%;
+  }
+  .opt{padding:12px 15px;font-size:13px}
+  .btn{padding:13px;font-size:11.5px}
+  #sbTime{font-size:52px}
+}
+/* 横屏（平板/车机/横置手机）：保持三列大屏 */
+@media (orientation:landscape) and (max-height:560px){
+  #screen{height:100%;border-radius:0;max-width:100%}
+  #stage{padding:0}
+}
+</style>
+</head>
+<body>
+<div id="stage">
+<div id="screen">
+  <div id="top">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24"><path d="M4 14v-3M9 18V9M14 16v-9M19 13v-5"/></svg></div>
+      <div class="bname">WORKBUDDY<small>Terminal</small></div>
+    </div>
+    <span id="conn" class="off"><span class="d"></span>未连接</span>
+    <div class="right">
+      <span class="pill">电量 <b id="batt">--</b></span>
+      <span class="pill" id="clock">--:--</span>
+    </div>
+  </div>
+
+  <div id="body">
+    <div class="col">
+      <div class="card">
+        <div class="chd"><span class="t">配额总览</span><span class="sp" id="qLevel"></span></div>
+        <div class="quotabox">
+          <div class="arc" id="arc"><span class="pct" id="arcPct">0%</span></div>
+          <div class="qmeta">
+            <div class="lb">剩余额度</div>
+            <div class="qnum" id="kCredit">--</div>
+            <div class="qkv">
+              <div>总额<b id="qTotal">--</b></div>
+              <div>已用<b id="qUsed">--</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card grow">
+        <div class="chd"><span class="t">运行详情</span></div>
+        <div class="runstage">
+          <span class="dot2" id="runDot"></span>
+          <span class="lbl" id="runStage">待命</span>
+          <span class="el" id="runElapsed">00:00</span>
+        </div>
+        <div class="runrow"><span class="k">任务</span><span class="v" id="runName">—</span></div>
+        <div class="runrow"><span class="k">模型</span><span class="v" id="runModel">—</span></div>
+        <div class="runrow"><span class="k">引擎</span><span class="v" id="runChip">主机在线</span></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card grow">
+        <div class="chd">
+          <span class="t">会话列表</span>
+          <span class="sp"><b id="kCount">0</b> 条</span>
+        </div>
+        <div class="sess" id="tasks"></div>
+        <div class="chd" style="margin:14px 0 8px"><span class="t">管线摘要</span></div>
+        <div class="pipe" id="pipe"></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card grow">
+        <div class="chd"><span class="t">今日消耗</span><span class="sp" id="useReq">--</span></div>
+        <div class="usehead">
+          <span class="usenum" id="useToday">--</span>
+          <span class="u">tokens</span>
+        </div>
+        <div class="usemeta"><span>缓存命中 <b id="useCache">--</b></span></div>
+        <div class="mbar" id="useModels"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bottom">
+    <span id="dot"></span>
+    <span id="log">等待主机连接…</span>
+    <span class="legend">
+      <span><i style="background:#1ed760"></i>运行中</span>
+      <span><i style="background:#ffa42b"></i>待答</span>
+      <span><i style="background:#7c7c7c"></i>空闲</span>
+    </span>
+  </div>
+
+  <div id="ask">
+    <div class="modal">
+      <div class="mhd">
+        <span class="ibadge" id="askBadge">待作答</span>
+        <span class="id" id="askId">#0</span>
+      </div>
+      <div id="askTool">工具: —</div>
+      <div id="askText">（无题目内容）</div>
+      <div id="opts"></div>
+      <div class="hintline" id="askHint"></div>
+      <div class="mfoot">
+        <div class="btn skip" id="btnSkip">跳过</div>
+        <div class="btn go" id="btnSend">提交</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="standby">
+    <span id="sbBatt"></span>
+    <div id="sbTime">待机</div>
+    <div id="sbDate"></div>
+    <div id="sbStatus">无人打扰 · 在线</div>
+    <div id="sbHint">按任意键唤醒</div>
+  </div>
+</div>
+</div>
+
+<script>
+  /* 网络通道：上行 POST /api/phone/uplink，下行 SSE /api/phone/stream。
+     手机浏览器直开 http://<主机IP>:8080/device-screen 即可，无需蓝牙/APK。 */
+  function uplink(obj){
+    fetch('/api/phone/uplink', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(obj)
+    }).then(function(r){ return r.json(); })
+      .catch(function(e){ setLog('上行失败: ' + e.message); });
+  }
+  function setLog(msg){ document.getElementById('log').textContent = msg; }
+
+  function connectStream(){
+    try {
+      var es = new EventSource('/api/phone/stream');
+      es.onmessage = function(e){ onFrame(e.data); };
+      es.onerror = function(){ setConn(false, ''); setLog('链路断开，自动重连中…'); };
+    } catch(e){ setLog('SSE 不可用: ' + e.message); }
+  }
+
+  function tick(){
+    var d = new Date();
+    var hh = String(d.getHours()).padStart(2,'0');
+    var mm = String(d.getMinutes()).padStart(2,'0');
+    document.getElementById('clock').textContent = hh + ':' + mm;
+    document.getElementById('sbTime').textContent = hh + ':' + mm;
+    document.getElementById('sbDate').textContent =
+      (d.getMonth()+1) + '月' + d.getDate() + '日 · 周' + '日一二三四五六'[d.getDay()];
+  }
+  tick(); setInterval(tick, 15000);
+
+  function setConn(on, addr){
+    var b = document.getElementById('conn');
+    b.className = on ? 'on' : 'off';
+    b.innerHTML = '<span class="d"></span>' + (on ? '已连接' : '未连接');
+    document.getElementById('dot').className = on ? 'on' : '';
+    if (on) setLog('主机已连接 ' + (addr||''));
+    else setLog('等待主机连接…');
+  }
+
+  /* ---------- 格式化 ---------- */
+  function fmtTok(v){
+    if (v == null) return '--';
+    var n = Number(v);
+    if (!isFinite(n)) return '--';
+    if (n >= 1e9) return (n/1e9).toFixed(n>=1e10?0:1).replace(/\.0$/,'') + 'B';
+    if (n >= 1e6) return (n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,'') + 'M';
+    if (n >= 1e3) return (n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,'') + 'K';
+    return String(Math.round(n));
+  }
+  function fmtNum(v){
+    if (v == null) return '--';
+    var n = Number(v);
+    if (!isFinite(n)) return '--';
+    return String(Math.round(n*10)/10);
+  }
+  function esc(s){
+    return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  var STATE_CN = {
+    RUNNING:'运行中', NEED_ANSWER:'待答', DONE:'完成', IDLE:'空闲',
+    working:'运行中', running:'运行中', error:'异常', waiting:'等待'
+  };
+  function stateCn(s){
+    if (!s) return '空闲';
+    return STATE_CN[s] || String(s).replace('_',' ').slice(0,8);
+  }
+  function stateCls(s){
+    if (s === 'NEED_ANSWER' || s === 'waiting') return 'needs';
+    if (s === 'RUNNING' || s === 'working' || s === 'running') return 'active';
+    return '';
+  }
+
+  /* ---------- 状态帧 → 四个面板 ---------- */
+  function renderStatus(o){
+    if (ask) return;   // 弹窗打开时不打断，只静默更新后台数据
+
+    var tasks = o.tasks || [];
+    var count = o.count != null ? o.count : tasks.length;
+    document.getElementById('kCount').textContent = count;
+
+    var box = document.getElementById('tasks');
+    box.innerHTML = '';
+    if (!tasks.length){
+      box.innerHTML = '<div class="empty">暂无活跃会话</div>';
+    } else {
+      tasks.slice(0,3).forEach(function(t, i){
+        var row = document.createElement('div');
+        row.className = 'srow ' + stateCls(t.state);
+        var nm = esc(t.name || t.sid || '会话');
+        var subTxt = t.msg ? esc(t.msg) : esc(t.model || '—');
+        var warn = t.msg ? ' warn' : '';
+        row.innerHTML =
+          '<span class="no">' + (i+1) + '</span>' +
+          '<span class="st">' + esc(stateCn(t.state)) + '</span>' +
+          '<span class="txt"><span class="nm">' + nm + '</span>' +
+            '<span class="sub' + warn + '">' + subTxt + '</span></span>' +
+          '<span class="ck">' + (t.credit != null ? esc(fmtNum(t.credit)) : '') + '</span>';
+        box.appendChild(row);
+      });
+    }
+
+    var pipe = document.getElementById('pipe');
+    pipe.innerHTML = '';
+    if (!tasks.length){
+      pipe.innerHTML = '<div class="empty" style="padding:4px 0">等待主机上报</div>';
+    } else {
+      tasks.slice(0,3).forEach(function(t){
+        var r = document.createElement('div');
+        r.className = 'prow';
+        r.innerHTML =
+          '<span class="pn">' + esc(t.name || t.sid || '会话') + '</span>' +
+          '<span class="pc">' + esc(stateCn(t.state)) + '</span>' +
+          '<span class="pv">' + (t.credit != null ? esc(fmtNum(t.credit)) : '—') + '</span>';
+        pipe.appendChild(r);
+      });
+    }
+
+    var run = null;
+    for (var i=0;i<tasks.length;i++){
+      var s = tasks[i].state;
+      if (s === 'RUNNING' || s === 'working' || s === 'running'){ run = tasks[i]; break; }
+    }
+    var dot = document.getElementById('runDot');
+    if (run){
+      document.getElementById('runStage').textContent = '运行中';
+      dot.style.background = '#1ed760';
+      dot.style.boxShadow = '0 0 0 3px rgba(30,215,96,.16)';
+      document.getElementById('runName').textContent = run.name || run.sid || '—';
+      document.getElementById('runModel').textContent = run.model || '—';
+      document.getElementById('runChip').textContent = '主机在线';
+      if (!runStart) runStart = Date.now();
+    } else {
+      document.getElementById('runStage').textContent = '待命';
+      dot.style.background = '#7c7c7c';
+      dot.style.boxShadow = 'none';
+      document.getElementById('runName').textContent = '—';
+      document.getElementById('runModel').textContent = '—';
+      document.getElementById('runChip').textContent = count ? '空闲' : '待机';
+      runStart = 0;
+      document.getElementById('runElapsed').textContent = '00:00';
+    }
+  }
+
+  var runStart = 0;
+  setInterval(function(){
+    if (!runStart) return;
+    var s = Math.floor((Date.now() - runStart)/1000);
+    var mm = String(Math.floor(s/60)).padStart(2,'0');
+    var ss = String(s%60).padStart(2,'0');
+    document.getElementById('runElapsed').textContent = mm + ':' + ss;
+  }, 1000);
+
+  /* ---------- 积分帧 → 配额环 ---------- */
+  function renderCredit(o){
+    var remain = o.remain, total = o.total;
+    if (remain != null) document.getElementById('kCredit').textContent = fmtNum(remain);
+    if (total) document.getElementById('qTotal').textContent = fmtNum(total);
+    if (remain != null && total){
+      var used = Math.max(0, total - remain);
+      document.getElementById('qUsed').textContent = fmtNum(used);
+      var pct = total > 0 ? Math.round(remain / total * 100) : 0;
+      pct = Math.max(0, Math.min(100, pct));
+      var arc = document.getElementById('arc');
+      arc.style.setProperty('--p', pct);
+      document.getElementById('arcPct').textContent = pct + '%';
+      var lv = pct <= 10 ? 2 : (pct <= 20 ? 1 : 0);
+      arc.className = 'arc' + (lv===1?' lv1':(lv===2?' lv2':''));
+      var ql = document.getElementById('qLevel');
+      ql.textContent = lv===2 ? '告急' : (lv===1 ? '偏低' : '');
+      ql.style.color = lv===2 ? '#f3727f' : (lv===1 ? '#ffa42b' : '#7c7c7c');
+    }
+  }
+
+  /* ---------- 用量帧 → 今日消耗 ---------- */
+  function renderUsage(o){
+    if (o.today != null) document.getElementById('useToday').textContent = fmtTok(o.today);
+    if (o.req != null) document.getElementById('useReq').textContent = o.req + ' 次请求';
+    // 服务端 usage 帧用 cache（不是 cached），命中率自己算
+    var hit = (o.cache != null) ? o.cache : o.cached;
+    if (o.today && hit != null){
+      document.getElementById('useCache').textContent = Math.round(hit / o.today * 100) + '%';
+    } else if (hit != null){
+      document.getElementById('useCache').textContent = fmtTok(hit);
+    }
+    // 服务端模型元素是 {n, v, hit}，不是 {name, tokens}
+    var models = o.models || o.model || [];
+    var box = document.getElementById('useModels');
+    box.innerHTML = '';
+    if (!models.length){
+      box.innerHTML = '<div class="empty">等待主机统计</div>';
+      return;
+    }
+    function mName(m){ return m.n != null ? m.n : (m.name || '模型'); }
+    function mTok(m){ return m.v != null ? m.v : (m.tokens || 0); }
+    var maxTok = 0;
+    models.forEach(function(m){ var v = mTok(m); if (v > maxTok) maxTok = v; });
+    models.slice(0,5).forEach(function(m, i){
+      var v = mTok(m);
+      var w = maxTok > 0 ? Math.max(2, Math.round(v / maxTok * 100)) : 0;
+      var isOther = (mName(m) === '其它' || i === 4);
+      var r = document.createElement('div');
+      r.className = 'mrow' + (isOther ? ' other' : '');
+      r.innerHTML =
+        '<span class="mn">' + esc(mName(m)) + '</span>' +
+        '<span class="mt"><i style="width:' + w + '%"></i></span>' +
+        '<span class="mv">' + esc(fmtTok(v)) + '</span>';
+      box.appendChild(r);
+    });
+  }
+
+  /* ---------- 提问弹窗 ---------- */
+  var ask = null;
+
+  function closeAsk(){ ask = null; document.getElementById('ask').classList.remove('show'); }
+
+  function renderAsk(o){
+    ask = {
+      id:o.id, tool:o.tool||'', text:o.text||'',
+      opts:Array.isArray(o.opts)?o.opts:[], multi:!!o.multi,
+      readonly: o.ans === 0, picks:new Set()
+    };
+    var badge = document.getElementById('askBadge');
+    badge.className = 'ibadge';
+    badge.textContent = ask.readonly ? '只读 · 电脑作答' : (o.multi ? '多选' : '待作答');
+    document.getElementById('askId').textContent = '#' + o.id;
+    document.getElementById('askTool').textContent = '工具: ' + (o.tool || '—');
+    document.getElementById('askText').textContent = o.text || '（无题目内容）';
+    document.getElementById('askHint').textContent =
+      ask.readonly ? '该问题需在主机端回答' : (o.multi ? '可多选，选好后提交' : '选一项后提交');
+
+    var box = document.getElementById('opts');
+    box.innerHTML = '';
+    ask.opts.forEach(function(label, i){
+      var e = document.createElement('div');
+      e.className = 'opt';
+      e.innerHTML = '<span class="box"></span><span class="lb"></span>';
+      e.querySelector('.lb').textContent = label;
+      e.onclick = function(){
+        if (ask.readonly) return;
+        if (ask.multi){
+          if (ask.picks.has(i)) ask.picks.delete(i); else ask.picks.add(i);
+          e.classList.toggle('sel', ask.picks.has(i));
+          e.querySelector('.box').textContent = ask.picks.has(i) ? '✓' : '';
+        } else {
+          ask.picks.clear(); ask.picks.add(i);
+          Array.prototype.forEach.call(box.children, function(c, j){
+            c.classList.toggle('sel', j===i);
+            c.querySelector('.box').textContent = j===i ? '✓' : '';
+          });
+        }
+      };
+      box.appendChild(e);
+    });
+
+    document.getElementById('btnSend').style.display = ask.readonly ? 'none' : '';
+    document.getElementById('btnSkip').textContent = ask.readonly ? '关闭' : '跳过';
+    document.getElementById('ask').classList.add('show');
+    setLog('提问 #' + o.id + ' 已下发' + (o.multi ? '（多选）' : ''));
+  }
+
+  function submitAsk(){
+    if (!ask) return;
+    if (ask.readonly){ closeAsk(); setLog('只读提问已关闭'); return; }
+    if (ask.picks.size === 0){ setLog('请先选择至少一项'); return; }
+    var idx = -1, mask = 0;
+    if (ask.multi){
+      ask.picks.forEach(function(i){ mask |= (1<<i); });
+    } else {
+      idx = ask.picks.values().next().value;
+    }
+    uplink({ type:'ask_answer', id:ask.id, index:idx, mask:mask });
+    closeAsk();
+    setLog('答案已提交');
+  }
+
+  function skipAsk(){
+    if (!ask) return;
+    if (ask.readonly){ closeAsk(); setLog('只读提问已关闭'); return; }
+    uplink({ type:'key', key:'skip', approval_id:ask.id });
+    closeAsk();
+    setLog('已跳过');
+  }
+
+  /* ---------- 审批弹窗 ---------- */
+  function showApproval(o){
+    ask = {
+      id:o.id, tool:o.tool||'审批', text:o.hint||'是否允许执行？',
+      opts:['允许执行','拒绝 / 取消'], multi:false, picks:new Set(),
+      approval:true, readonly:false
+    };
+    var badge = document.getElementById('askBadge');
+    badge.className = 'ibadge warn';
+    badge.textContent = '命令审批';
+    document.getElementById('askId').textContent = '#' + o.id;
+    document.getElementById('askTool').textContent = '工具: ' + (o.tool || '—');
+    document.getElementById('askText').textContent = o.hint || '是否允许执行？';
+    document.getElementById('askHint').textContent = '高风险操作，请确认后选择';
+    document.getElementById('btnSend').style.display = '';
+    document.getElementById('btnSkip').textContent = '取消';
+
+    var box = document.getElementById('opts');
+    box.innerHTML = '';
+    ['允许执行','拒绝 / 取消'].forEach(function(label, i){
+      var e = document.createElement('div');
+      e.className = 'opt';
+      e.innerHTML = '<span class="box"></span><span class="lb"></span>';
+      e.querySelector('.lb').textContent = label;
+      e.onclick = function(){
+        ask.picks.clear(); ask.picks.add(i);
+        Array.prototype.forEach.call(box.children, function(c, j){
+          c.classList.toggle('sel', j===i);
+          c.querySelector('.box').textContent = j===i ? '✓' : '';
+        });
+      };
+      box.appendChild(e);
+    });
+    document.getElementById('ask').classList.add('show');
+    setLog('审批 #' + o.id + ' 等待确认');
+  }
+
+  document.getElementById('btnSkip').onclick = skipAsk;
+  document.getElementById('btnSend').onclick = function(){
+    if (ask && ask.approval){
+      if (ask.picks.size === 0){ setLog('请选择'); return; }
+      var key = ask.picks.has(0) ? 'yes' : 'no';
+      uplink({ type:'key', key:key, approval_id:ask.id });
+      closeAsk();
+      setLog('审批已提交: ' + key);
+      return;
+    }
+    submitAsk();
+  };
+
+  /* ---------- 待机屏 ---------- */
+  var idleTimer = null;
+  function resetIdle(){
+    document.getElementById('standby').classList.remove('show');
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(function(){
+      document.getElementById('standby').classList.add('show');
+    }, 180000);   // 3 分钟无操作进待机，与固件 WB_IDLE_TO_STANDBY_MS 一致
+  }
+  ['pointerdown','keydown','wheel','touchstart'].forEach(function(ev){
+    document.addEventListener(ev, resetIdle, {passive:true});
+  });
+  resetIdle();
+
+  /* ---------- 下行帧入口 ---------- */
+  function onFrame(raw){
+    var o;
+    try{ o = JSON.parse(raw); }catch(e){ setLog('帧解析失败'); return; }
+    if (o.type === 'hello'){ setConn(true, ''); setLog('主机已连接（网络）'); return; }
+    if (o.type === 'status_list'){ renderStatus(o); resetIdle(); }
+    else if (o.type === 'credit' || (o.remain != null && o.total != null && !o.type)) renderCredit(o);
+    else if (o.type === 'usage' || (o.usage && !o.type)) renderUsage(o);
+    else if (o.type === 'ask') renderAsk(o);
+    else if (o.type === 'ask_end'){
+      if (ask && ask.id === o.id){ closeAsk(); setLog('提问已结束'); }
+    }
+    else if (o.type === 'approval') showApproval(o);
+    else if (o.type === 'msg') setLog((o.ok?'✓ ':'✗ ') + (o.text||''));
+    else if (o.type === 'cfg') uplink({type:'ack', text:'OK_CFG:100'});
+  }
+
+  /* 电量：WebView 里能拿到 Battery API 就自己上报（Android Chrome 内核支持），
+     拿不到就留 "--"，不假装有数据。 */
+  function initBattery(){
+    if (!navigator.getBattery) return;
+    navigator.getBattery().then(function(b){
+      function show(){
+        var pct = Math.round(b.level * 100);
+        document.getElementById('batt').textContent = pct + '%';
+        document.getElementById('sbBatt').textContent = pct + '%';
+        // 充电中顺便标出来，便于判断"掉电快"是不是在充
+        if (b.charging) {
+          document.getElementById('batt').textContent = pct + '% ⚡';
+          document.getElementById('sbBatt').textContent = pct + '% ⚡';
+        }
+      }
+      show();
+      b.addEventListener('levelchange', show);
+      b.addEventListener('chargingchange', show);
+    }).catch(function(){});
+  }
+  initBattery();
+
+  setConn(true, '192.168.0.89:8080');
+  renderCredit({remain:742.5, total:1000});
+  renderUsage({usage:1, today:3421876, req:32, cache:1368750, models:[
+    {n:'claude-sonnet-4', v:1480000, hit:900000},
+    {n:'deepseek-v3', v:980000, hit:300000},
+    {n:'gpt-4o-mini', v:520000, hit:100000},
+    {n:'gemini-2.5-flash', v:310000, hit:68750},
+    {n:'其它', v:131876, hit:0}
+  ]});
+  renderStatus({count:3, tasks:[
+    {state:'RUNNING', name:'AIWK 日报生成', model:'claude-sonnet-4', credit:1024},
+    {state:'NEED_ANSWER', name:'Production 部署审批', model:'agent', credit:256, msg:'需要你确认'},
+    {state:'DONE', name:'知识库同步', model:'local-llm', credit:88}
+  ]});
+  setLog('设计预览 · 面板常态');
+</script>
+</body>
+</html>

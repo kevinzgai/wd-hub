@@ -10,21 +10,26 @@ A real-time status board for WorkBuddy, running on a 1.54" ESP32-S3 panel (ST778
 
 ## 架构
 
-**纯蓝牙直连，不走 WiFi、不开 HTTP 服务。** 电脑上的主机端（`host/wb_app.py`）读 WorkBuddy 本地数据，
-通过 BLE 推给设备；设备按键的回传（审批、作答）也走同一条链路回来。
+**主机端 `server/wb_app.py` 同时提供两条通道，设备只走 BLE。**
+
+- **BLE（设备主链路）**：读 WorkBuddy 本地数据，主动推给 ESP32-S3 屏幕；设备按键的回传（审批、作答）走同一条链路回来。
+- **HTTP :8080（可选控制面）**：同一份数据通过 Web 控制台 / JSON API 提供给浏览器和手机 PWA，不参与设备通信。
 
 ```text
-WorkBuddy 本机数据 ──► host/wb_app.py ──BLE──► ESP32-S3 ──SPI──► ST7789 240×240
-  (~/.workbuddy)         (主机端)      notify      (LVGL)
-                                       ◄────────
-                                       write（审批 / 作答回传）
+                              ┌─ BLE notify/write ──► device/  (ESP32-S3 ─SPI─► ST7789)
+WorkBuddy 本机数据 ──► server/wb_app.py ─┤                          ◄── 按键回传（审批 / 作答）
+  (~/.workbuddy)           (主机端)      │
+                              └─ HTTP :8080 ──────► client/  (Android 壳 / 浏览器 PWA)
+                                   Web UI + JSON API + manifest/sw（可安装到主屏幕）
 ```
+
+两条通道共享同一份数据源，互不干扰：**设备永远只走 BLE，HTTP 不碰设备链路。**
 
 三条设计约束决定了这个结构：
 
 - **数据帧由主机端主动推，设备不拉取。** 设备没有 WiFi、没有 HTTP 客户端，
   唯一的上行通道是 BLE notify，用来回传按键决定。
-- **一帧一屏，内容全在主机端。** 想改屏上显示什么只改 `host/wb_app.py` 的下发逻辑，固件不用动。
+- **一帧一屏，内容全在主机端。** 想改屏上显示什么只改 `server/wb_app.py` 的下发逻辑，固件不用动。
 - **能力位协商（caps）。** 设备连上后先发 hello 报自己认哪些帧
   （审批页 / 提问页 / 多选 / 计数语义 …）。主机据此决定要不要发相应特性，
   老固件不会被新帧卡得没法用。
@@ -39,8 +44,9 @@ WorkBuddy 本机数据 ──► host/wb_app.py ──BLE──► ESP32-S3 ─�
 - HTTP 轮询有 2~5 秒延迟，审批/作答这类交互等不起。
 
 蓝牙直连后这些都消失了：不需要配网，电脑在附近就能连，交互延迟降到百毫秒级。
-旧的 WiFi/HTTP 实现整体归档在 `archive/`（`README-legacy-http.md`、`legacy-entrypoints/`），
-需要时可以从 git 历史找回。
+旧的「设备走 WiFi/HTTP」实现整体归档在 `archive/`（`README-legacy-http.md`、`legacy-entrypoints/`），
+需要时可以从 git 历史找回。注意现在的 HTTP 通道**只服务浏览器/手机，设备侧一律不用**——
+与当年那套「设备轮询 HTTP」是两回事，别混淆。
 
 ## 屏幕有哪些页
 
@@ -81,13 +87,13 @@ WorkBuddy 本机数据 ──► host/wb_app.py ──BLE──► ESP32-S3 ─�
 | 按键 | KEY（-6dB，刻意不喧宾夺主） |
 
 素材是 CC0 音源，由 `tools/tones/gen_tones_multistruct.py` 按素材原结构生成，
-数据表在 `firmware/main/tone_pcm.h`（自动生成，勿手改）。
+数据表在 `device/main/tone_pcm.h`（自动生成，勿手改）。
 
 ## 快速开始
 
 ### 1. 启动主机端
 
-**必须双击 `host/启动主机端.command`，不要从 IDE / 后台 shell 启动。**
+**必须双击 `server/启动主机端.command`，不要从 IDE / 后台 shell 启动。**
 
 macOS 的 TCC 隐私沙盒要求「蓝牙」权限绑定在**有 GUI 会话的前台应用**上。
 从后台跑 python，CoreBluetooth 一扫描就被系统 `SIGABRT` 掉
@@ -95,11 +101,11 @@ macOS 的 TCC 隐私沙盒要求「蓝牙」权限绑定在**有 GUI 会话的�
 经由它启动的子进程才合法。
 
 ```bash
-双击 host/启动主机端.command
+双击 server/启动主机端.command
 # 或
-./host/启动主机端.command              # 前台运行
-./host/启动主机端.command --stop       # 停止已在运行的实例
-WEB_PORT=9090 ./host/启动主机端.command # 改 Web UI 端口（默认 8080）
+./server/启动主机端.command              # 前台运行
+./server/启动主机端.command --stop       # 停止已在运行的实例
+WEB_PORT=9090 ./server/启动主机端.command # 改 Web UI 端口（默认 8080）
 ```
 
 依赖：`bleak`（蓝牙）、`pystray` + `Pillow`（托盘图标）、`certifi`。
@@ -118,7 +124,7 @@ WEB_PORT=9090 ./host/启动主机端.command # 改 Web UI 端口（默认 8080�
 它和设备的屏共用同一份数据源。
 
 **用手机/别的设备看（可选）**：把 Web 控制台监听放开到局域网，手机连同一 WiFi 就能访问
-`http://<本机IP>:8080`（浏览器或 `wbboard/` 打包的 APK 均可）：
+`http://<本机IP>:8080`（浏览器或 `client/` 打包的 APK 均可）：
 
 ```bash
 # Windows（项目 venv，含 bleak/pystray；必须用它，别用裸 py 否则 daemon 起不来）
@@ -126,12 +132,12 @@ cd host
 ./.venv/Scripts/python.exe wb_app.py --web-host 0.0.0.0 --web-port 8080
 
 # macOS（便捷脚本已支持 WB_HOST，一行放开监听；端口仍默认 8080）
-WB_HOST=0.0.0.0 ./host/启动主机端.command
+WB_HOST=0.0.0.0 ./server/启动主机端.command
 ```
 
 启动日志会打印「手机端填 http://<局域网IP>:8080」。注意放开 `0.0.0.0` 后，
 控制台无鉴权，同网段任何设备都能访问 —— 家用 WiFi 无妨，公共/公司网络慎开。
-想随时改地址而不重打包，用 `wbboard/dist/wbboard-debug.apk`（原生 WebView 壳，
+想随时改地址而不重打包，用 `client/dist/wbboard-debug.apk`（原生 WebView 壳，
 内置地址配置页，长按返回键可改地址）。
 
 ## 硬件
@@ -145,9 +151,9 @@ WB_HOST=0.0.0.0 ./host/启动主机端.command
 | 音频 | I2S 直驱功放：BCLK=GPIO15 / LRCK=GPIO16 / DOUT=GPIO7 |
 | 电池 | ADC2_CH6 → GPIO17，充电检测 GPIO38 |
 
-引脚定义在 `firmware/main/board_config.h`，含一颗坑：**I2S 音频脚（GPIO 4/5/6/7/15/16）绝对不要调 `gpio_config()` 或加内部上下拉** —— 它们被 codec 偏置在 VDD/2，被误采样会让功放发出噪音。
+引脚定义在 `device/main/board_config.h`，含一颗坑：**I2S 音频脚（GPIO 4/5/6/7/15/16）绝对不要调 `gpio_config()` 或加内部上下拉** —— 它们被 codec 偏置在 VDD/2，被误采样会让功放发出噪音。
 
-`probes/adc-probe/` 和 `probes/probe-spk/` 是两个独立的硬件探针工程（电池 ADC 读数验证、喇叭引脚探测），不参与正式固件构建。
+`device/probes/adc-probe/` 和 `device/probes/probe-spk/` 是两个独立的硬件探针工程（电池 ADC 读数验证、喇叭引脚探测），不参与正式固件构建。
 
 ## 改固件
 
@@ -199,7 +205,7 @@ idf.py -DWB_PREVIEW_DATA=1 build # 版式自检
 ./tests/run_all.sh
 ```
 
-9 套件，主机侧（Python，直接 import 真实的 `host/wb_app.py`）+ 固件侧（C，直接编译真实的
+9 套件，主机侧（Python，直接 import 真实的 `server/wb_app.py`）+ 固件侧（C，直接编译真实的
 `wb_core.c` / `wb_proto.c` / `wb_json.c`）：
 
 | 套件 | 覆盖 |
@@ -287,7 +293,7 @@ python tools/tones/gen_tones_multistruct.py <素材.wav>
 python tools/tones/gen_tones_from_wav.py <素材.wav>
 ```
 
-两者都写 `firmware/main/tone_pcm.h`。**不能手改** —— 里面是自动生成的 PCM 数组，
+两者都写 `device/main/tone_pcm.h`。**不能手改** —— 里面是自动生成的 PCM 数组，
 头文件必须含 `#define TONE_RATE`（`audio.cpp` 用 `static_assert` 校验它等于 `AUDIO_RATE`）。
 
 素材存放在 `audio/candidates/`（SFXMint CC0 音源）。
@@ -295,7 +301,7 @@ python tools/tones/gen_tones_from_wav.py <素材.wav>
 ## 已知限制
 
 - **依赖本机开着主机端**：主机端一停，设备 6 秒后显示"离线"，数据保留不清零。
-- **一次只能连一台设备**：主机端按固定地址匹配设备，多设备需改 `host/wb_app.py` 的匹配逻辑。
+- **一次只能连一台设备**：主机端按固定地址匹配设备，多设备需改 `server/wb_app.py` 的匹配逻辑。
 - **字库不含的字会显示成方格**：按「字库」一节重跑 `gen_charset.py` → `gen_fonts.py` 再烧录。
 - **国内装 ESP-IDF 要用镜像**：`github.com` 常连不上，只有 `codeload.github.com`、
   `api.github.com` 和乐鑫 CDN 能连。工具链下载加环境变量
@@ -306,19 +312,19 @@ python tools/tones/gen_tones_from_wav.py <素材.wav>
 
 | 目录 | 内容 |
 |---|---|
-| `host/` | **主机端**（`wb_app.py`，BLE 通信 + 数据采集 + Web 控制台 + 托盘）。启动脚本 `启动主机端.command` |
-| `firmware/` | 看板固件（ESP-IDF + LVGL） |
-| `firmware/main/` | `wb_ble.c`（BLE 收发）、`wb_proto.c` + `wb_json.c`（协议编解码）、`wb_core.c`（状态机）、`wb_view.c`（LVGL 视图）、`wb_console.c`（按键分发 + 导航环）、`audio.cpp`（I2S 播放）、`wb_eyes.c`（待机页眼睛动画）、`board_*`（硬件抽象）、`power_save.cpp`（三级省电） |
+| `server/` | **主机端**（`wb_app.py`，BLE 通信 + 数据采集 + Web 控制台 + 托盘）。启动脚本 `启动主机端.command` |
+| `device/` | 看板固件（ESP-IDF + LVGL） |
+| `device/main/` | `wb_ble.c`（BLE 收发）、`wb_proto.c` + `wb_json.c`（协议编解码）、`wb_core.c`（状态机）、`wb_view.c`（LVGL 视图）、`wb_console.c`（按键分发 + 导航环）、`audio.cpp`（I2S 播放）、`wb_eyes.c`（待机页眼睛动画）、`board_*`（硬件抽象）、`power_save.cpp`（三级省电） |
 | `tests/` | 回归测试（`./tests/run_all.sh`） |
 | `tools/` | 生成与排查脚本，按用途分子目录：`tones/`（提示音）、`fonts/`（字库）、`ask-debug/`（提问链路排查）、`pet/`（像素宠物）、`assets/`（Logo）、根目录放构建工具（`idfwrap.py`、`fetch_idf_submodules.py`、`watch_serial.py`）。共用的根目录定位在 `tools/_root.py` |
-| `probes/` | 硬件探针工程（`adc-probe/` 电池 ADC、`probe-spk/` 喇叭调试），不进构建 |
+| `device/probes/` | 硬件探针工程（`adc-probe/` 电池 ADC、`probe-spk/` 喇叭调试），不进构建 |
 | `audio/` | 提示音素材（`candidates/` 源素材、`preview/` 选音对比页、`verify/` 试听导出） |
 | `scripts/` | 自检、截图、串口读取 |
 | `docs/` | 需求文档与图片资源 |
 | `reference/` | 上游板卡参考资料（不进构建） |
 | `toolchain/` | 本地工具链 / 辅助脚本 |
 | `video/` | 视频素材与预览产物 |
-| `wbboard/` | **Android 壳**：将主机端 Web 控制台打包成 APK（原生 WebView），APK 产物在 `wbboard/dist/`，工程说明见 `wbboard/README.md` |
+| `client/` | **Android 壳**：将主机端 Web 控制台打包成 APK（原生 WebView），APK 产物在 `client/dist/`，工程说明见 `client/README.md` |
 | `archive/` | **归档区**：已废弃的旧 WiFi/HTTP 实现（`README-legacy-http.md`、`legacy-entrypoints/`）、已下线的语音工具、旧 server 状态备份，以及 2026-11-02 汇总的一次性脚本（`one-off-scripts/`）、旧 server 残留（`legacy-server/`）、probe 构建产物（`legacy-build-artifacts/`） |
 
 > `artifacts/`（旧 `token-dashboard.html` 生成物）此前已在工作区移除，若需产出按 `tools/pet/` 重新生成。
@@ -335,7 +341,7 @@ python tools/tones/gen_tones_from_wav.py <素材.wav>
 | `archive/server-state-backup/` | 旧 server 的 `task_ledger.json` 数据备份 |
 | `archive/one-off-scripts/` | 2026-11-02 从顶层归并的一次性构建/调试脚本与补丁（git 已忽略的历史残留） |
 | `archive/legacy-server/` | 旧 WiFi server 下线的残留目录（`server/`，含 `__pycache__` + 任务账本） |
-| `archive/legacy-build-artifacts/` | 顶层探针工程的 `build/` 构建产物（`probe-spk/`、`adc-probe/`，源码在 `probes/` 下） |
+| `archive/legacy-build-artifacts/` | 顶层探针工程的 `build/` 构建产物（`probe-spk/`、`adc-probe/`，源码在 `device/probes/` 下） |
 
 旧 server 源码（`server/`，FastAPI + 5 个数据源）已从工作区删除，
 **完整保留在 git 历史**中（`git log -- server/` 可查，15 个文件）。

@@ -12,7 +12,7 @@ import asyncio, importlib.util, json, sys, types
 
 import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HOST = os.path.join(ROOT, "host", "wb_app.py")
+HOST = os.path.join(ROOT, "server", "wb_app.py")
 spec = importlib.util.spec_from_file_location("wbapp", HOST)
 m = importlib.util.module_from_spec(spec)
 try:

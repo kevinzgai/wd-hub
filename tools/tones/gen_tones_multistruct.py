@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从**多段式**素材生成五段提示音，写出 firmware/main/tone_pcm.h。
+"""从**多段式**素材生成五段提示音，写出 device/main/tone_pcm.h。
 
 ## 为什么要有这个脚本（和 gen_tones_from_wav.py 的区别）
 

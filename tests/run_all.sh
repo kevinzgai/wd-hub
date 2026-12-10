@@ -3,7 +3,7 @@
 #
 #   ./tests/run_all.sh
 #
-# 主机侧（Python，直接 import 真实的 host/wb_app.py）：
+# 主机侧（Python，直接 import 真实的 server/wb_app.py）：
 #   test_host_ask       —— _decode_ask_picks 解码（index / mask / 越界）
 #   test_ask_flow       —— _handle_ask_answer 全分支（含 2026-10-31 修的丢答案 bug）
 #   test_multi_negotiate—— CAP_ASK_MULTI 能力协商与多选降级
@@ -19,7 +19,7 @@
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$HERE")
-FW="$ROOT/firmware/main"
+FW="$ROOT/device/main"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 

@@ -3,7 +3,7 @@
 # =======================
 build/
 **/build/
-# C3 构建目录（如 firmware/build-c3）；`**/build/` 只匹配 build，不匹配 build-c3
+# C3 构建目录（如 device/build-c3）；`**/build/` 只匹配 build，不匹配 build-c3
 build-c3/
 
 # ESP-IDF toolchain (entire ESP-IDF clone - huge)
@@ -57,7 +57,7 @@ hints.yml
 .DS_Store
 Thumbs.db
 
-# clangd 后台索引（firmware/.cache/clangd 下 1400+ 个 .idx，约 9MB）。
+# clangd 后台索引（device/.cache/clangd 下 1400+ 个 .idx，约 9MB）。
 # 纯 IDE 生成物，删了会自动重建 —— 不进版本库，否则 git 面板会冒出上千个
 # "待提交文件"，真改动被淹没。
 .cache/
@@ -73,10 +73,10 @@ Thumbs.db
 # 实际源码只有 5 个文件 115KB（CMakeLists x2 / main.c / sdkconfig / sdkconfig.defaults），
 # 另外 151MB 全是 build/ 里的 obj 和 .a，重编就有，不该占仓库。
 #
-# 2026-10-31 改：两个探测工程已归入 probes/，路径随之变化。
+# 2026-10-31 归入 probes/；2026-12-10 随 probes/ 整体移入 device/probes/。
 # 注意上面第 5 行的 `**/build/` 已能覆盖它们，这里保留显式规则只是
 # 为了让"为什么这个目录的 build 不进库"的意图在文件里看得见。
-probes/adc-probe/build/
+device/probes/adc-probe/build/
 
 # 宠物像素画的预览图，由 tools/gen_pet.py 的思路临时渲染，
 # 素材真身是 pet_frames.c，这张 png 只是给人看的，随时可重生成。
@@ -106,7 +106,7 @@ tools/pet/pet_done_frames.png
 # 备份 / 临时快照
 # ================
 # 手工留下的 .bak 快照只在本地保底，不属于源码。
-# 2026-11-02 曾误把 host/wb_app.py.bak-20261102-acpfix 提交入库，
+# 2026-11-02 曾误把 server/wb_app.py.bak-20261102-acpfix 提交入库，
 # 补上规则避免再次发生。
 *.bak
 *.bak-*
@@ -117,7 +117,7 @@ tools/pet/pet_done_frames.png
 # Android 构建产物
 # ================
 # dist/ 下的 debug APK 改由本地分发，不再进版本库；需要发布时走 Release。
-wbboard/dist/
+client/dist/
 *.apk
 *.aab
 
@@ -133,11 +133,11 @@ archive/legacy-build-artifacts/
 .tts/
 
 # 喇叭引脚的一次性探测工程（2026-10-26 实测 BCLK=15/LRCK=16/DOUT=7 时用的）
-# 已得出结论并写进 firmware/main/audio.cpp 注释，不参与正式构建。
+# 已得出结论并写进 device/main/audio.cpp 注释，不参与正式构建。
 # 2026-10-27 改：源码入库，只忽略 build/。理由同上面的 adc-probe ——
 # 整目录忽略的结果是「删了就找不回」，而源码本身只有 115KB。
-# 2026-10-31 改：路径随归入 probes/ 而变化。
-probes/probe-spk/build/
+# 2026-10-31 归入 probes/；2026-12-10 路径随 device/probes/ 更新。
+device/probes/probe-spk/build/
 
 # ================
 # Node / Python deps
@@ -162,12 +162,13 @@ tools/done_tone.wav
 # ==================
 # 看板服务运行时状态
 # ==================
-# 任务账本（旧 server 的 sources/ledger.py 生成）。是本机历史数据，不是代码：
+# 任务账本（已下线的旧 server 端 sources/ledger.py 生成）。是本机历史数据，不是代码：
 # 换机器重新累积即可，进版本库只会互相覆盖。
 #
-# 2026-10-31：旧 server 端已整体下线（由 host/wb_app.py 的 BLE 直连取代），
-# server/ 目录已删除，现存历史账本备份在 archive/server-state-backup/
-# （该备份是刻意入库的归档，不进这条忽略规则）。
+# 2026-12-10 目录重构：现在的 server/ 是主机端（原 host/，wb_app.py + HTTP/PWA），
+# 与当年那套旧 server 端不是一回事。这条规则保留作防御 —— 若主机端将来在项目内
+# 生成 state/ 运行时账本，同样不入库。历史账本备份在 archive/server-state-backup/
+# （刻意入库的归档，不受此规则影响）。
 server/state/
 
 # ==================
@@ -176,15 +177,15 @@ server/state/
 # configure.py 生成的固件配置：只有 BRIDGE_BASE（服务地址）。
 # 2026-10-27 起已不再写入 WiFi 凭据（改由 NVS + 手机配网）。
 # 仍然不入库：地址是本机环境相关的，别人 clone 后应各自跑 configure.py 生成。
-firmware/main/config.local.h
+device/main/config.local.h
 
 # ⚠ 主机端登录凭据（wb_credential.py 落盘）：access_token / refresh_token
 # 都是 1400+ 字符的真实 JWT，等同于本账号的登录态。
 # **绝对不能入库** —— 提交一次就等于把账号钥匙永久写进 git 历史，
 # 即使后续删除，`git log -S refresh_token` 依然能把原文翻出来。
 # 换机器后由 wb_credential.py 重新走一遍登录即可。
-host/.aiwk_auth.json
-host/*.auth.json
+server/.aiwk_auth.json
+server/*.auth.json
 **/.aiwk_auth.json
 
 # ==================
@@ -196,7 +197,7 @@ host/*.auth.json
 # 一个巨大的 diff，且数据本身第二天就过期了。
 artifacts/token-dashboard.html
 
-# 提示音试听页与对比 wav：都从 firmware/main/tone_pcm.h 或 audio/candidates/
+# 提示音试听页与对比 wav：都从 device/main/tone_pcm.h 或 audio/candidates/
 # 解析导出（见 tools/tones/gen_tones_multistruct.py 的用法说明）。
 # 源素材（audio/candidates/）入库，导出的副本不入库。
 audio/preview/
@@ -235,7 +236,7 @@ audio/verify/
 # ==================================================
 # 2026-11-06 补：本地排查产物 / 多平台构建 / 工具缓存
 # ==================================================
-# 排查积分口径、BLE 广播名时临时写过 host/_diag_credit.py、
+# 排查积分口径、BLE 广播名时临时写过 server/_diag_credit.py、
 # _diag_credit2.py、_diag_summary.py：直接 import wb_app 打原始接口返回，
 # 结论已经写进 fetch_balance 的注释，脚本本身用完即删。
 # 只忽略 _diag_ 前缀，不用通配的 _*.py —— 项目里有下划线开头的正式模块。
@@ -265,6 +266,10 @@ htmlcov/
 # 注意 .codebuddy/ 是项目数据、不是缓存，**刻意不忽略**。
 .screenshots/
 xiaozhiLed_evidence/
+scripts/screenshots/
+
+# PyInstaller 单文件产物（约 18MB，.spec 已入库，随时可重建）
+server/dist/
 
 # Windows 资源管理器杂项
 Desktop.ini

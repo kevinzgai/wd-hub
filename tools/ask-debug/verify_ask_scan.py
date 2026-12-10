@@ -3,7 +3,7 @@
 与 tools/scan_ask_timeline.py 的区别：
   · scan_ask_timeline 是**排查用**，复刻旧判据（尾窗 20KB / 60 行），
     用来证明"提问确实掉出窗口"；
-  · 本脚本直接 import host/wb_app.py 的 _ask_scan_incremental，
+  · 本脚本直接 import server/wb_app.py 的 _ask_scan_incremental，
     即设备实际运行的那套代码，用来证明"修复后能看见"。
 
 用法：
@@ -23,7 +23,7 @@ _TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _TOOLS)
 from _root import project_root
 ROOT = str(project_root())
-HOST = os.path.join(ROOT, "host", "wb_app.py")
+HOST = os.path.join(ROOT, "server", "wb_app.py")
 
 spec = importlib.util.spec_from_file_location("wbapp", HOST)
 m = importlib.util.module_from_spec(spec)

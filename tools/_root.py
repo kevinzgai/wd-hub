@@ -8,7 +8,7 @@
   与其每移一次就改一遍相对层数（移两层又错、再加一层还得改），
   不如让所有脚本用同一个"向上查特征目录"的方式定位。
 
-判据是 `firmware/` + `host/` 同时存在 —— 这两个目录是项目骨架，
+判据是 `server/` + `device/` + `client/` 同时存在 —— 这三个目录是项目骨架，
 不会因为整理 tools/ 而消失。
 
 用法：
@@ -23,7 +23,7 @@ import os
 from pathlib import Path
 
 # 骨架目录：任意一个存在即可确认"这就是项目根"
-SKELETON = ("firmware", "host")
+SKELETON = ("server", "device", "client")
 
 
 def project_root(start: str | os.PathLike | None = None) -> Path:

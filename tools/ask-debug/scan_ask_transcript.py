@@ -5,7 +5,7 @@
 function_call(name=AskUserQuestion)，那设备端无论怎么改都不会有框
 ——问题在识别环节，不在渲染环节。
 
-判据与 host/wb_app.py 的 read_transcript 完全一致：
+判据与 server/wb_app.py 的 read_transcript 完全一致：
   · function_call name == AskUserQuestion   → 记为未闭合调用
   · function_call_result 且 callId 命中     → 从集合里移除
 只有最后还留在集合里的，才是设备该显示的那些「待答提问」。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从任意 WAV 素材生成五段提示音，写出 firmware/main/tone_pcm.h。
+"""从任意 WAV 素材生成五段提示音，写出 device/main/tone_pcm.h。
 
 这是**唯一**的提示音生成脚本。
 

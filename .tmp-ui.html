@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="graphite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e13">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WorkBuddy">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>WORKBUDDY 控制台 · AIWK 本地服务</title>
+<style>
+/* ============================================================
+   设计令牌
+   主题通过 html[data-theme] 切换，全部为本地 CSS 变量，
+   不依赖任何外部 CDN；断网时页面与图标照常可用。
+   ============================================================ */
+:root{
+  --bg:#0b0e13; --bg2:#0e1116; --panel:#11151c; --panel2:#0b0d11;
+  --line:#1e2734; --line2:#2a3546;
+  --txt:#e8eef7; --muted:#93a2b8; --dim:#64748b;
+  --accent:#22d3ee; --accent2:#67e8f9; --accent-ink:#04222a;
+  --ok:#34d399; --warn:#fbbf24; --err:#fb7185; --info:#818cf8;
+  --ok-bg:rgba(52,211,153,.12); --warn-bg:rgba(251,191,36,.12);
+  --err-bg:rgba(251,113,133,.12); --accent-bg:rgba(34,211,238,.12);
+  --info-bg:rgba(129,140,248,.12);
+  --shadow:0 18px 40px -24px rgba(0,0,0,.9);
+  --mono:"JetBrains Mono","Fira Code",ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --r:14px; --r-sm:10px;
+}
+html[data-theme="nord"]{
+  --bg:#0d1218; --bg2:#101820; --panel:#141d27; --panel2:#0a0f15;
+  --line:#1e2b38; --line2:#2b3c4d;
+  --txt:#e5eef8; --muted:#93a7bd; --dim:#6b7f95;
+  --accent:#7dd3fc; --accent2:#bae6fd; --accent-ink:#04202e;
+  --ok:#5eead4; --warn:#fcd34d; --err:#fda4af; --info:#a5b4fc;
+  --ok-bg:rgba(94,234,212,.12); --warn-bg:rgba(252,211,77,.12);
+  --err-bg:rgba(253,164,175,.12); --accent-bg:rgba(125,211,252,.12);
+  --info-bg:rgba(165,180,252,.12);
+}
+html[data-theme="warm"]{
+  --bg:#12100d; --bg2:#17130f; --panel:#1c1712; --panel2:#100d0a;
+  --line:#2b241c; --line2:#3a3026;
+  --txt:#f4ece0; --muted:#b9a892; --dim:#8a7b68;
+  --accent:#f0b862; --accent2:#fbd38d; --accent-ink:#241703;
+  --ok:#a3c98a; --warn:#e8b25a; --err:#e08a7a; --info:#c2a7e0;
+  --ok-bg:rgba(163,201,138,.12); --warn-bg:rgba(232,178,90,.12);
+  --err-bg:rgba(224,138,122,.12); --accent-bg:rgba(240,184,98,.13);
+  --info-bg:rgba(194,167,224,.12);
+}
+html[data-theme="sage"]{
+  --bg:#0c1210; --bg2:#101714; --panel:#141d19; --panel2:#0a100e;
+  --line:#1e2b25; --line2:#2a3b33;
+  --txt:#e6f1ea; --muted:#93ab9c; --dim:#6b8274;
+  --accent:#4ade80; --accent2:#86efac; --accent-ink:#03210f;
+  --ok:#4ade80; --warn:#d9c46b; --err:#f08c8c; --info:#8fd3c7;
+  --ok-bg:rgba(74,222,128,.12); --warn-bg:rgba(217,196,107,.12);
+  --err-bg:rgba(240,140,140,.12); --accent-bg:rgba(74,222,128,.12);
+  --info-bg:rgba(143,211,199,.12);
+}
+html[data-theme="light"]{
+  --bg:#f4f6fa; --bg2:#ffffff; --panel:#ffffff; --panel2:#f0f3f8;
+  --line:#e2e8f0; --line2:#cbd5e1;
+  --txt:#0f1a2b; --muted:#526176; --dim:#7b8a9e;
+  --accent:#0891b2; --accent2:#0e7490; --accent-ink:#ffffff;
+  --ok:#059669; --warn:#b45309; --err:#e11d48; --info:#4f46e5;
+  --ok-bg:rgba(5,150,105,.10); --warn-bg:rgba(180,83,9,.10);
+  --err-bg:rgba(225,29,72,.10); --accent-bg:rgba(8,145,178,.10);
+  --info-bg:rgba(79,70,229,.10);
+  --shadow:0 10px 26px -20px rgba(15,26,43,.5);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg) fixed; color:var(--txt);
+  font-family:var(--sans); font-size:14px; line-height:1.5;
+  -webkit-font-smoothing:antialiased; min-height:100vh;
+  display:flex; flex-direction:column;
+  background-image:
+    radial-gradient(900px 420px at 12% -8%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    radial-gradient(760px 380px at 92% 0%, color-mix(in srgb, var(--info) 10%, transparent), transparent 72%),
+    repeating-linear-gradient(0deg, transparent 0 31px, color-mix(in srgb, var(--line) 34%, transparent) 31px 32px),
+    repeating-linear-gradient(90deg, transparent 0 31px, color-mix(in srgb, var(--line) 26%, transparent) 31px 32px);
+  background-attachment:fixed;
+}
+::selection{background:color-mix(in srgb, var(--accent) 34%, transparent); color:var(--txt)}
+.i{width:15px;height:15px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+a{color:inherit}
+
+/* ---------------- 头部 ---------------- */
+header{
+  position:sticky; top:0; z-index:40;
+  background:color-mix(in srgb, var(--bg2) 92%, transparent);
+  backdrop-filter:blur(14px) saturate(140%);
+  border-bottom:1px solid var(--line);
+}
+.hd{max-width:1440px;margin:0 auto;padding:9px 20px 8px;display:flex;flex-direction:column;gap:8px}
+.hd-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;width:100%}
+.hd-bot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--line) 80%, transparent)}
+.hd-bot .grow{flex:1 1 auto}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.mark{
+  width:36px;height:36px;border-radius:11px;display:grid;place-items:center;cursor:pointer;
+  background:linear-gradient(160deg, color-mix(in srgb,var(--accent) 22%, var(--panel)), var(--panel));
+  border:1px solid var(--line2); color:var(--accent); position:relative; transition:.18s;
+}
+.mark:hover{border-color:color-mix(in srgb,var(--accent) 55%, var(--line2)); transform:translateY(-1px)}
+.mark .dotlive{position:absolute;right:-2px;bottom:-2px;width:9px;height:9px;border-radius:50%;background:var(--dim);box-shadow:0 0 0 2.5px var(--bg2);transition:.2s}
+.mark .dotlive.on{background:var(--ok);box-shadow:0 0 0 2.5px var(--bg2),0 0 10px var(--ok)}
+.btitle{display:flex;align-items:center;gap:8px}
+.btitle h1{font-size:15px;letter-spacing:.06em;font-weight:800}
+.tag-mini{font-family:var(--mono);font-size:10px;letter-spacing:.1em;padding:2px 6px;border-radius:6px;background:var(--panel);border:1px solid var(--line2);color:var(--muted)}
+.bmeta{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.bmeta .sep{color:var(--line2)}
+.bmeta strong{color:var(--txt);font-weight:600}
+.copyable{cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:4px}
+.copyable:hover{color:var(--accent2)}
+
+.telemetry{display:flex;align-items:center;gap:6px;padding-left:14px;border-left:1px solid var(--line)}
+.tm{display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:9px;font-size:11px;font-family:var(--mono);
+    background:color-mix(in srgb,var(--panel) 86%, transparent);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tm strong{color:var(--txt);font-weight:600}
+.tm.ok{color:var(--ok)} .tm.ac{color:var(--accent)} .tm.iv{color:var(--info)}
+
+.hd-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.hd-bot .seg{margin-left:0}
+.kbd{font-family:var(--mono);font-size:10px;padding:1px 5px;border-radius:5px;background:var(--panel);border:1px solid var(--line2);color:var(--muted)}
+
+.seg{display:flex;align-items:center;gap:2px;padding:3px;border-radius:11px;background:color-mix(in srgb,var(--panel) 80%, transparent);border:1px solid var(--line)}
+.seg button{
+  border:0;background:transparent;color:var(--muted);font:inherit;font-size:11px;font-weight:600;
+  padding:3px 9px;border-radius:8px;cursor:pointer;transition:.16s;white-space:nowrap;
+}
+.seg button:hover{color:var(--txt)}
+.seg button.act{background:color-mix(in srgb,var(--accent) 18%, var(--panel));color:var(--accent2);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%, transparent)}
+
+.badge{
+  display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
+  font-size:12px;font-weight:600;border:1px solid var(--line2);background:var(--panel);color:var(--muted);
+  transition:.2s;white-space:nowrap;
+}
+.badge .bd{width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.badge.on{color:var(--ok);background:var(--ok-bg);border-color:color-mix(in srgb,var(--ok) 38%, transparent)}
+.badge.on .bd{background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:pulse 2.4s infinite}
+.badge.mid{color:var(--warn);background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 38%, transparent)}
+.badge.mid .bd{background:var(--warn)}
+.badge.off{color:var(--err);background:var(--err-bg);border-color:color-mix(in srgb,var(--err) 34%, transparent)}
+.badge.off .bd{background:var(--err)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%, transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+
+.sw{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:10px;cursor:pointer;
+    background:color-mix(in srgb,var(--panel) 86%, transparent);border:1px solid var(--line);transition:.16s;user-select:none}
+.sw:hover{border-color:color-mix(in srgb,var(--accent) 42%, var(--line2))}
+.sw span.lbl{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.sw input{position:absolute;opacity:0;pointer-events:none}
+.sw .track{width:30px;height:16px;border-radius:99px;background:var(--line2);position:relative;transition:.2s;flex:0 0 auto}
+.sw .track::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.sw input:checked + .track{background:var(--accent)}
+.sw input:checked + .track::after{transform:translateX(14px)}
+.sw input:focus-visible + .track{outline:2px solid color-mix(in srgb,var(--accent) 60%, transparent);outline-offset:2px}
+
+.btn{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:10px;border:1px solid var(--line2);
+  background:var(--panel);color:var(--txt);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;
+  transition:.16s;white-space:nowrap;
+}
+.btn:hover{background:color-mix(in srgb,var(--panel) 70%, var(--line));transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn.pri{background:linear-gradient(180deg, color-mix(in srgb,var(--accent) 88%, #fff 6%), var(--accent));color:var(--accent-ink);border-color:transparent}
+.btn.pri:hover{filter:brightness(1.07)}
+.btn.stop{background:var(--err-bg);color:var(--err);border-color:color-mix(in srgb,var(--err) 34%, transparent)}
+.btn.start{background:var(--ok-bg);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 34%, transparent)}
+.btn.ghost{background:transparent;color:var(--muted)}
+.btn.ghost:hover{color:var(--txt);background:color-mix(in srgb,var(--panel) 80%, transparent)}
+.btn.ico{padding:6px}
+.btn.sm{padding:4px 9px;font-size:11.5px;border-radius:8px}
+
+/* ---------------- 主体 ---------------- */
+main{max-width:1440px;width:100%;margin:0 auto;padding:18px 20px 26px;flex:1;display:flex;flex-direction:column;gap:16px}
+.card{
+  background:linear-gradient(180deg, color-mix(in srgb,var(--panel) 96%, transparent), var(--panel));
+  border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow);
+  position:relative; overflow:hidden;
+}
+.card::before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 34%, transparent),transparent);opacity:.75}
+.card-hd{display:flex;align-items:center;gap:10px;padding:12px 15px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.card-hd h2{font-size:13px;font-weight:700;letter-spacing:.02em}
+.card-hd .spacer{margin-left:auto}
+.ibox{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;flex:0 0 auto;
+      background:var(--accent-bg);border:1px solid color-mix(in srgb,var(--accent) 32%, transparent);color:var(--accent)}
+.ibox.iv{background:var(--info-bg);border-color:color-mix(in srgb,var(--info) 32%, transparent);color:var(--info)}
+.ibox.ok{background:var(--ok-bg);border-color:color-mix(in srgb,var(--ok) 32%, transparent);color:var(--ok)}
+.ibox.wn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 32%, transparent);color:var(--warn)}
+
+/* 指标卡 */
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.metric{padding:13px 14px 12px;display:flex;flex-direction:column;gap:8px;min-height:150px}
+.metric-hd{display:flex;align-items:center;gap:9px}
+.metric-hd .t{font-size:12.5px;font-weight:700}
+.metric-hd .r{margin-left:auto;display:flex;align-items:center;gap:5px}
+.metric .big{font-size:24px;font-weight:800;letter-spacing:-.02em;font-family:var(--mono);line-height:1.1}
+.metric .unit{font-size:12px;color:var(--muted);font-weight:600;margin-left:2px}
+.kv{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.kv b{color:var(--txt);font-weight:600;font-family:var(--mono);font-size:12px;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.metric-ft{margin-top:auto;padding-top:9px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted)}
+.chipst{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;
+        background:var(--panel2);border:1px solid var(--line2);color:var(--muted);font-family:var(--mono)}
+.chipst.ok{color:var(--ok);background:var(--ok-bg);border-color:color-mix(in srgb,var(--ok) 34%, transparent)}
+.chipst.wn{color:var(--warn);background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 34%, transparent)}
+.chipst.er{color:var(--err);background:var(--err-bg);border-color:color-mix(in srgb,var(--err) 34%, transparent)}
+.chipst .d{width:6px;height:6px;border-radius:50%;background:currentColor}
+
+.bar{height:6px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
+.bar > i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .5s ease}
+.bar.wn > i{background:linear-gradient(90deg,var(--warn),#fcd34d)}
+.bar.er > i{background:linear-gradient(90deg,var(--err),#fda4af)}
+
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--accent);border:2px solid var(--bg2);box-shadow:0 0 0 1px var(--accent),0 2px 6px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--accent);border:2px solid var(--bg2)}
+
+.ports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.port{padding:6px 8px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:6px}
+.port .p{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--accent2)}
+.port .s{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.port.empty{grid-column:1/-1;justify-content:center;color:var(--dim);font-size:11px;font-family:var(--mono);
+              background:transparent;border:0;padding:0;height:14px}
+.port .s.off{background:var(--dim);box-shadow:none}
+
+/* 工作区双栏 */
+.workspace{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;align-items:start}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+
+/* 会话表 */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;text-align:left}
+thead th{font-size:10.5px;letter-spacing:.06em;color:var(--dim);font-weight:700;
+         padding:8px 10px;background:color-mix(in srgb,var(--panel2) 70%, transparent);border-bottom:1px solid var(--line);white-space:nowrap}
+tbody td{padding:9px 10px;border-bottom:1px solid color-mix(in srgb,var(--line) 65%, transparent);font-size:12.5px;vertical-align:middle}
+tbody tr{transition:.14s}
+tbody tr:hover{background:color-mix(in srgb,var(--accent) 5%, transparent)}
+tbody tr:last-child td{border-bottom:0}
+.idc{display:flex;align-items:center;gap:8px;min-width:170px}
+.led{width:7px;height:7px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 8px currentColor}
+.sid{font-family:var(--mono);font-size:10px;color:var(--dim)}
+.sname{font-size:12.5px;font-weight:600;color:var(--txt);max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{display:inline-block;padding:2px 8px;border-radius:7px;background:var(--panel2);border:1px solid var(--line2);
+      font-family:var(--mono);font-size:11px;color:var(--muted);max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;
+    border:1px solid transparent;white-space:nowrap}
+.st .d{width:5px;height:5px;border-radius:50%;background:currentColor}
+.st.live .d{animation:pulse 1.8s infinite}
+.mono-cell{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+.empty-state{padding:34px 20px;text-align:center;color:var(--muted)}
+.empty-state .ico2{width:42px;height:42px;border-radius:12px;margin:0 auto 10px;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line);color:var(--dim)}
+.empty-state h4{font-size:13px;color:var(--txt);margin-bottom:4px}
+.empty-state p{font-size:12px;color:var(--muted);max-width:340px;margin:0 auto}
+
+/* 投递卡 */
+.deliver{padding:14px 15px 15px;display:flex;flex-direction:column;gap:11px}
+.tpl-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tpl{font-size:11px;padding:4px 9px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);
+     color:var(--muted);cursor:pointer;transition:.15s;font:inherit;font-size:11px}
+.tpl:hover{color:var(--accent2);border-color:color-mix(in srgb,var(--accent) 42%, var(--line))}
+.ta-wrap{position:relative}
+textarea#wbText{
+  width:100%;min-height:92px;resize:vertical;padding:12px 13px 26px;border-radius:11px;
+  background:var(--panel2);border:1px solid var(--line);color:var(--txt);font:inherit;font-size:13px;
+  line-height:1.6;outline:none;transition:.16s;
+}
+textarea#wbText::placeholder{color:var(--dim)}
+textarea#wbText:focus{border-color:color-mix(in srgb,var(--accent) 55%, var(--line));box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 13%, transparent)}
+.ta-foot{position:absolute;right:10px;bottom:8px;display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10.5px;color:var(--dim);pointer-events:none}
+.deliver-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);transition:.16s}
+.field:focus-within{border-color:color-mix(in srgb,var(--accent) 55%, var(--line))}
+.field label{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.field select,.field input{flex:1;min-width:0;background:transparent;border:0;outline:none;color:var(--txt);
+  font:inherit;font-size:12.5px;padding:8px 0;font-family:var(--mono)}
+.field select option{background:var(--panel);color:var(--txt)}
+.hint{font-size:12px;color:var(--muted);min-height:18px}
+.hint.warn{color:var(--warn)} .hint.err{color:var(--err)} .hint.ok{color:var(--ok)}
+.deliver-actions{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:center}
+
+/* 日志终端 */
+.term{background:var(--panel2);border-radius:var(--r);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+.term-hd{padding:10px 12px;background:color-mix(in srgb,var(--panel) 92%, transparent);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:9px}
+.term-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dots{display:flex;gap:5px}
+.dots i{width:9px;height:9px;border-radius:50%;display:block}
+.dots i:nth-child(1){background:color-mix(in srgb,var(--err) 85%, transparent)}
+.dots i:nth-child(2){background:color-mix(in srgb,var(--warn) 85%, transparent)}
+.dots i:nth-child(3){background:color-mix(in srgb,var(--ok) 85%, transparent)}
+.term-title{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--txt)}
+.vr{width:1px;height:14px;background:var(--line2)}
+.cnt-badge{font-family:var(--mono);font-size:10.5px;padding:1px 7px;border-radius:6px;background:var(--panel);border:1px solid var(--line2);color:var(--muted)}
+.fpills{display:flex;gap:2px;padding:2.5px;border-radius:8px;background:var(--panel);border:1px solid var(--line)}
+.fpill{border:0;background:transparent;color:var(--muted);font:inherit;font-family:var(--mono);font-size:10.5px;
+  padding:2px 7px;border-radius:6px;cursor:pointer;transition:.15s}
+.fpill:hover{color:var(--txt)}
+.fpill.act{background:color-mix(in srgb,var(--accent) 20%, var(--panel));color:var(--accent2);font-weight:700}
+.search{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:var(--panel);border:1px solid var(--line);transition:.15s}
+.search:focus-within{border-color:color-mix(in srgb,var(--accent) 50%, var(--line))}
+.search input{background:transparent;border:0;outline:none;color:var(--txt);font:inherit;font-family:var(--mono);font-size:11.5px;width:100%}
+.search input::placeholder{color:var(--dim)}
+select.mini{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:8px;
+  font:inherit;font-family:var(--mono);font-size:11px;padding:4px 6px;outline:none;cursor:pointer}
+select.mini option{background:var(--panel);color:var(--txt)}
+.term-body{height:430px;overflow-y:auto;padding:10px 12px;font-family:var(--mono);font-size:11.5px;line-height:1.75;scrollbar-width:thin}
+.term-body::-webkit-scrollbar{width:9px}
+.term-body::-webkit-scrollbar-thumb{background:var(--line2);border-radius:9px;border:2px solid var(--panel2)}
+.lg{display:flex;gap:7px;align-items:flex-start;padding:1px 0;border-radius:4px}
+.lg:hover{background:color-mix(in srgb,var(--txt) 3%, transparent)}
+.lg-t{color:var(--dim);flex:0 0 auto}
+.lg-tag{flex:0 0 auto;padding:0 5px;border-radius:4px;font-size:10px;line-height:1.6;
+  background:var(--panel);border:1px solid var(--line2);color:var(--muted)}
+.lg-tag.web{color:var(--accent2);border-color:color-mix(in srgb,var(--accent) 34%, transparent);background:var(--accent-bg)}
+.lg-tag.daemon{color:var(--info);border-color:color-mix(in srgb,var(--info) 34%, transparent);background:var(--info-bg)}
+.lg-tag.app{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 34%, transparent);background:var(--ok-bg)}
+.lg-tag.tray{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 34%, transparent);background:var(--warn-bg)}
+.lg-m{color:var(--muted);word-break:break-word;flex:1 1 auto}
+.lg-m.err{color:var(--err)} .lg-m.warn{color:var(--warn)}
+.term-empty{padding:26px 12px;text-align:center;color:var(--dim);font-size:12px}
+.term-ft{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;
+  border-top:1px solid var(--line);background:color-mix(in srgb,var(--panel) 92%, transparent);
+  font-family:var(--mono);font-size:10.5px;color:var(--dim);flex-wrap:wrap}
+.term-ft .g{display:flex;align-items:center;gap:8px}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--ok);animation:pulse 2.2s infinite}
+
+/* 扫描提示 */
+.scan{display:none;padding:8px 14px 10px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--warn) 5%, transparent)}
+.scan.show{display:block}
+.scan-top{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--warn);margin-bottom:6px}
+.scan-top .t{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.scan .bar{height:4px}
+.scan .sub{font-size:11px;color:var(--dim);margin-top:5px}
+
+/* 页脚 */
+footer{max-width:1440px;width:100%;margin:0 auto;padding:12px 20px 18px;border-top:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--dim)}
+footer .g{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+footer .sep{color:var(--line2)}
+
+/* Toast */
+.toasts{position:fixed;right:18px;bottom:18px;z-index:90;display:flex;flex-direction:column;gap:8px;max-width:340px}
+.toast{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:11px;font-size:12.5px;
+  background:color-mix(in srgb,var(--panel) 96%, transparent);border:1px solid var(--line2);color:var(--txt);
+  box-shadow:0 12px 30px -14px rgba(0,0,0,.8);opacity:0;transform:translateY(8px);transition:.22s}
+.toast.show{opacity:1;transform:none}
+.toast.ok{border-color:color-mix(in srgb,var(--ok) 42%, transparent)} .toast.ok .ti{color:var(--ok)}
+.toast.err{border-color:color-mix(in srgb,var(--err) 42%, transparent)} .toast.err .ti{color:var(--err)}
+.toast.warn{border-color:color-mix(in srgb,var(--warn) 42%, transparent)} .toast.warn .ti{color:var(--warn)}
+.toast .ti{color:var(--accent);flex:0 0 auto}
+
+/* Modal */
+.modal{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:20px;
+  background:color-mix(in srgb,#000 62%, transparent);backdrop-filter:blur(3px)}
+.modal.show{display:flex}
+.modal-card{width:min(430px,100%);border-radius:16px;background:var(--panel);border:1px solid var(--line2);
+  box-shadow:0 30px 70px -30px #000;padding:20px;display:flex;flex-direction:column;gap:12px}
+.modal-ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--accent-bg);
+  border:1px solid color-mix(in srgb,var(--accent) 34%, transparent);color:var(--accent)}
+.modal-card h3{font-size:15px}
+.modal-card p{font-size:12.5px;color:var(--muted);line-height:1.65}
+.modal-addr{font-family:var(--mono);font-size:12px;padding:8px 10px;border-radius:9px;background:var(--panel2);
+  border:1px solid var(--line);color:var(--accent2)}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+
+/* 命令面板 */
+.palette{position:fixed;inset:0;z-index:85;display:none;padding:12vh 16px 16px;justify-content:center;
+  background:color-mix(in srgb,#000 55%, transparent);backdrop-filter:blur(3px)}
+.palette.show{display:flex}
+.palette-card{width:min(560px,100%);max-height:70vh;background:var(--panel);border:1px solid var(--line2);
+  border-radius:14px;box-shadow:0 30px 70px -30px #000;display:flex;flex-direction:column;overflow:hidden}
+.palette-in{display:flex;align-items:center;gap:9px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.palette-in input{flex:1;background:transparent;border:0;outline:none;color:var(--txt);font:inherit;font-size:14px}
+.palette-in input::placeholder{color:var(--dim)}
+.palette-list{overflow-y:auto;padding:6px}
+.pitem{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:9px;cursor:pointer;font-size:13px}
+.pitem:hover,.pitem.act{background:color-mix(in srgb,var(--accent) 12%, transparent);color:var(--accent2)}
+.pitem .hint-k{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+.palette-ft{padding:8px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--dim);display:flex;gap:12px;flex-wrap:wrap}
+
+/* 响应式 */
+@media (max-width:1180px){
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workspace{grid-template-columns:minmax(0,1fr)}
+  .telemetry{display:none}
+}
+@media (max-width:720px){
+  .hd{padding:8px 12px;gap:10px}
+  main{padding:12px}
+  .metrics{grid-template-columns:minmax(0,1fr)}
+  .deliver-row,.deliver-actions{grid-template-columns:1fr}
+  .term-body{height:340px}
+  .bmeta .hide-sm{display:none}
+  /* 窄屏只保留「会话 / 状态 / 待办」，模型与积分靠点开桌面端看，避免表格横向滚动 */
+  table th:nth-child(2),table td:nth-child(2),
+  table th:nth-child(3),table td:nth-child(3){display:none}
+  .sname{max-width:230px}
+  .hd-right{gap:6px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<!-- 内联图标精灵：全部本地绘制，不引图标字体 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2-7 4 14 2-7h6"/></symbol>
+    <symbol id="i-batt" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 11v2"/><rect x="5" y="10" width="8" height="4" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="i-net" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1.5"/><rect x="2" y="16" width="6" height="6" rx="1.5"/><rect x="16" y="16" width="6" height="6" rx="1.5"/><path d="M12 8v4M5 16v-4h14v4"/></symbol>
+    <symbol id="i-spk" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a1.8 1.8 0 0 1 0 3.6h-3a1.8 1.8 0 0 0 0 3.6h4"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/><path d="M9 11h6M9 15h4"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 3 10.5l6 2.5L21 3z"/><path d="M9 13v6l3-4 4-3"/><path d="M21 3 9 19"/></symbol>
+    <symbol id="i-term" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="m7 10 3 2.5L7 15M13 15h4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M7 6a8 8 0 1 0 10 0"/></symbol>
+    <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 9v5M12 17h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-cmd" viewBox="0 0 24 24"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 9H7a2 2 0 1 1 2-2zM15 9h2a2 2 0 1 0-2-2zM9 15H7a2 2 0 1 0 2 2zM15 15h2a2 2 0 1 1-2 2z"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 0-4H13a2 2 0 0 1 0-4h5a3 3 0 0 0 3-3c0-4-4-7-9-7z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="10" cy="6.8" r="1"/><circle cx="15" cy="7.5" r="1"/></symbol>
+    <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 6-3.4M14 5.2a15 15 0 0 1 8 3.6"/><path d="M5 12.4a11 11 0 0 1 4-2.2M15 10.2a11 11 0 0 1 4 2.2"/><path d="M8.5 16a6 6 0 0 1 7 0"/><path d="M12 19.5h.01"/><path d="m2 3 19 18"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></symbol>
+    <symbol id="i-login" viewBox="0 0 24 24"><path d="M14 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 8l4 4-4 4"/><path d="M14 12H3"/></symbol>
+  </defs>
+</svg>
+
+<header>
+  <div class="hd">
+   <div class="hd-top">
+    <div class="brand">
+      <div class="mark" onclick="openPalette()" title="打开命令面板 (Ctrl+K)">
+        <svg class="i" style="width:19px;height:19px"><use href="#i-cpu"/></svg>
+        <span class="dotlive" id="markDot"></span>
+      </div>
+      <div>
+        <div class="btitle">
+          <h1>WORKBUDDY</h1>
+          <span class="tag-mini">CONSOLE</span>
+        </div>
+        <div class="bmeta">
+          <span class="copyable" onclick="copyText(location.host || '127.0.0.1', '控制台地址已复制')">
+            <svg class="i" style="width:12px;height:12px"><use href="#i-globe"/></svg>
+            <span id="hostLine">127.0.0.1</span>
+          </span>
+          <span class="sep hide-sm">|</span>
+          <span class="hide-sm">IPC <strong>48765</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="telemetry">
+      <div class="tm ok"><svg class="i" style="width:12px;height:12px"><use href="#i-pulse"/></svg>轮询 <strong id="pingVal">--</strong></div>
+      <div class="tm ac"><svg class="i" style="width:12px;height:12px"><use href="#i-batt"/></svg>电量 <strong id="battTop">--</strong></div>
+      <div class="tm iv"><svg class="i" style="width:12px;height:12px"><use href="#i-clock"/></svg>已连接 <strong id="uptimeVal">00:00:00</strong></div>
+    </div>
+
+    <div class="hd-right">
+      <div class="badge off" id="badge"><span class="bd" id="dot"></span><span id="btext">服务未启动</span></div>
+      <button class="btn stop" id="btnToggle" onclick="toggle()">
+        <svg class="i" style="width:13px;height:13px"><use href="#i-power"/></svg>
+        <span id="btnToggleText">停止服务</span>
+      </button>
+    </div>
+   </div>
+
+   <div class="hd-bot">
+      <button class="btn ghost sm" onclick="openPalette()" title="命令面板 Ctrl+K">
+        <svg class="i" style="width:13px;height:13px"><use href="#i-cmd"/></svg>
+        <span>快捷指令</span>
+        <kbd class="kbd">Ctrl K</kbd>
+      </button>
+
+      <div class="seg" id="themeSeg" role="group" aria-label="主题切换">
+        <button data-theme="graphite" class="act" onclick="setTheme('graphite')" title="石墨深灰">石墨</button>
+        <button data-theme="nord" onclick="setTheme('nord')" title="极地冰蓝">冰蓝</button>
+        <button data-theme="warm" onclick="setTheme('warm')" title="暖砂低蓝光">暖砂</button>
+        <button data-theme="sage" onclick="setTheme('sage')" title="松林护眼">松林</button>
+        <button data-theme="light" onclick="setTheme('light')" title="素雅浅色">浅色</button>
+      </div>
+
+      <span class="grow"></span>
+
+      <label class="sw" title="开机自启">
+        <span class="lbl">开机自启</span>
+        <input type="checkbox" id="autostart" onchange="toggleAutostart()">
+        <span class="track"></span>
+      </label>
+      <label class="sw" title="允许在设备上回答 WorkBuddy 的提问">
+        <span class="lbl">设备作答</span>
+        <input type="checkbox" id="devAnswer" onchange="toggleDeviceAnswer()">
+        <span class="track"></span>
+      </label>
+      <label class="sw" title="暂停自动搜索/自动连接设备">
+        <span class="lbl">暂停搜索</span>
+        <input type="checkbox" id="searchPause" onchange="toggleSearchPause()">
+        <span class="track"></span>
+      </label>
+   </div>
+  </div>
+</header>
+
+<main>
+  <!-- 第一层：四张指标卡 -->
+  <section class="metrics">
+    <!-- 1 设备终端 -->
+    <div class="card metric">
+      <div class="metric-hd">
+        <div class="ibox"><svg class="i"><use href="#i-bt"/></svg></div>
+        <span class="t">BLE 设备终端</span>
+        <span class="r"><span class="chipst" id="conn"><span class="d"></span>--</span></span>
+      </div>
+      <div class="scan" id="scanBox">
+        <div class="scan-top">
+          <svg class="i" style="width:13px;height:13px"><use href="#i-wifi-off"/></svg>
+          <span id="scanLabel">正在搜索设备…</span>
+          <span class="t" id="scanTime"></span>
+        </div>
+        <div class="bar"><i id="scanBar"></i></div>
+        <div class="sub" id="scanSub"></div>
+      </div>
+      <div class="kv"><span>电量</span><b id="batt">--%</b></div>
+      <div class="kv"><span>设备地址</span><b id="addr">--</b></div>
+      <div class="kv"><span>固件</span><b id="devFw">--</b></div>
+      <div class="kv"><span>能力</span><b id="devCaps" title="设备在 hello 帧里声明的能力位">--</b></div>
+      <div class="kv"><span>扫描</span><b id="scanState">--</b></div>
+      <div class="metric-ft">
+        <span class="mono" style="color:var(--dim)">AI Passport · ESP32-S3</span>
+        <span class="chipst" id="connFoot">--</span>
+      </div>
+    </div>
+
+    <!-- 2 网关 / 端口 -->
+    <div class="card metric">
+      <div class="metric-hd">
+        <div class="ibox iv"><svg class="i"><use href="#i-net"/></svg></div>
+        <span class="t">ACP 端口集群</span>
+        <span class="r"><span class="chipst" id="gwState">--</span></span>
+      </div>
+      <div class="kv"><span>活会话</span><b id="liveCount">--</b></div>
+      <div class="ports" id="portList"><div class="port empty">检测中…</div></div>
+      <div class="metric-ft">
+        <span class="mono" id="secretState">密钥 --</span>
+        <span class="mono" id="cliState">CLI --</span>
+      </div>
+    </div>
+
+    <!-- 3 提示音 -->
+    <div class="card metric">
+      <div class="metric-hd">
+        <div class="ibox ok"><svg class="i"><use href="#i-spk"/></svg></div>
+        <span class="t">提示音音量</span>
+        <span class="r">
+          <button class="btn sm ghost" onclick="setQuickVolume(0)">静音</button>
+          <button class="btn sm" onclick="saveBeepVol()">应用</button>
+        </span>
+      </div>
+      <div class="kv"><span>增益</span><b><span id="beepVolVal">--</span>%</b></div>
+      <input id="beepVol" type="range" min="0" max="100" value="100" oninput="onBeepVolInput()" aria-label="提示音音量">
+      <div class="metric-ft">
+        <button class="btn sm" id="btnBeepTest" onclick="testBeep()">
+          <svg class="i" style="width:12px;height:12px"><use href="#i-spk"/></svg>试听
+        </button>
+        <span class="mono" style="font-size:10.5px">存本机 · 重连自动下发</span>
+      </div>
+    </div>
+
+    <!-- 4 积分 -->
+    <div class="card metric">
+      <div class="metric-hd">
+        <div class="ibox"><svg class="i"><use href="#i-coin"/></svg></div>
+        <span class="t">WorkBuddy 积分</span>
+        <span class="r"><span class="chipst" id="creditState">--</span></span>
+      </div>
+      <div class="kv" style="align-items:flex-end">
+        <span>剩余 / 总额</span>
+        <b style="font-size:15px;color:var(--txt)"><span id="remain">--</span> <span style="color:var(--dim)">/</span> <span id="total" style="color:var(--muted)">--</span></b>
+      </div>
+      <div class="bar" id="usageWrap"><i id="usagebar"></i></div>
+      <div class="kv" style="font-size:11px"><span id="usedPct">已消耗 --</span><span id="creditHint" class="hint" style="min-height:0"></span></div>
+      <div class="metric-ft">
+        <span class="mono" style="font-size:10.5px">每 2s 刷新</span>
+        <button class="btn sm" id="btnLogin" onclick="doLogin()" style="display:none">
+          <svg class="i" style="width:12px;height:12px"><use href="#i-login"/></svg>
+          <span id="btnLoginText">一键登录</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 第二层：双栏工作区 -->
+  <div class="workspace">
+    <div class="col">
+      <!-- 会话列表 -->
+      <section class="card">
+        <div class="card-hd">
+          <div class="ibox"><svg class="i"><use href="#i-chat"/></svg></div>
+          <h2>会话列表</h2>
+          <span class="cnt-badge" id="sessBadge">共 0 项</span>
+          <div class="spacer"></div>
+          <div class="seg" id="sessSeg" role="group" aria-label="会话筛选">
+            <button data-f="ALL" class="act" onclick="filterSessions('ALL')">全部</button>
+            <button data-f="RUNNING" onclick="filterSessions('RUNNING')">运行中</button>
+            <button data-f="COMPLETED" onclick="filterSessions('COMPLETED')">已完成</button>
+          </div>
+        </div>
+        <div id="sessions"></div>
+        <div class="term-ft">
+          <div class="g">
+            <span>会话 <strong class="mono" id="cnt" style="color:var(--txt)">0</strong></span>
+            <span class="vr"></span>
+            <span>待答 <strong class="mono" id="ansCount" style="color:var(--accent2)">0</strong></span>
+          </div>
+          <div class="g"><span>服务进程 <strong class="mono" id="workerSum" style="color:var(--accent2)">--</strong></span></div>
+        </div>
+      </section>
+
+      <!-- 设备发消息 -->
+      <section class="card">
+        <div class="card-hd">
+          <div class="ibox"><svg class="i"><use href="#i-send"/></svg></div>
+          <h2>设备发消息 · 投递</h2>
+          <span class="chipst" id="wbLiveBadge">检测中…</span>
+          <div class="spacer"></div>
+          <button class="btn ghost sm" onclick="refreshWbLive()">
+            <svg class="i" style="width:12px;height:12px"><use href="#i-refresh"/></svg>刷新焦点
+          </button>
+        </div>
+        <div class="deliver">
+          <div class="tpl-row">
+            <span style="font-size:11px;color:var(--muted)">预设：</span>
+            <button class="tpl" onclick="fillQuickPrompt('检查当前仓库未提交的代码改动并生成总结报告')">代码改动审查</button>
+            <button class="tpl" onclick="fillQuickPrompt('分析最近一次构建日志中的异常堆栈并给出修复建议')">排查异常堆栈</button>
+            <button class="tpl" onclick="fillQuickPrompt('为当前改动补充单元测试并跑通')">补单元测试</button>
+            <span style="margin-left:auto;font-size:11px;color:var(--dim)" class="mono" id="wbCliTip"></span>
+          </div>
+          <div class="ta-wrap">
+            <textarea id="wbText" placeholder="要投递给 WorkBuddy 的话（设备语音录入后会自动填入，这里可手工试验）" aria-label="投递内容"></textarea>
+            <div class="ta-foot"><span id="charCount">0 字</span><span>·</span><span>Ctrl + Enter 投递</span></div>
+          </div>
+          <div class="deliver-actions">
+            <div class="field">
+              <label for="wbTarget">投递到</label>
+              <select id="wbTarget" aria-label="投递目标">
+                <option value="reply">回复当前活会话</option>
+                <option value="job">新建任务</option>
+              </select>
+            </div>
+            <div class="field">
+              <svg class="i" style="width:13px;height:13px;color:var(--dim)"><use href="#i-folder"/></svg>
+              <input type="text" id="wbJobCwd" placeholder="新任务目录（留空用默认）" onchange="onWbCwdChange()" aria-label="新任务工作目录">
+            </div>
+            <button class="btn pri" id="btnWbSend" onclick="wbSend()">
+              <svg class="i" style="width:13px;height:13px"><use href="#i-send"/></svg>
+              <span id="btnWbSendText">投递</span>
+            </button>
+          </div>
+          <div id="wbResult" class="hint"></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <!-- 日志终端 -->
+      <section class="card">
+        <div class="term-hd">
+          <div class="term-row">
+            <div class="dots"><i></i><i></i><i></i></div>
+            <div class="vr"></div>
+            <div class="term-title">
+              <svg class="i" style="width:13px;height:13px;color:var(--accent)"><use href="#i-term"/></svg>
+              运行日志
+              <span class="cnt-badge" id="logCount">--</span>
+            </div>
+            <div style="margin-left:auto;display:flex;align-items:center;gap:6px">
+              <label class="sw" style="padding:3px 8px" title="新日志到达时自动滚动到底部">
+                <span class="lbl">自动滚动</span>
+                <input type="checkbox" id="autoScroll" checked onchange="renderLog()">
+                <span class="track"></span>
+              </label>
+              <button class="btn ico ghost" onclick="copyLog()" title="复制全部日志" aria-label="复制全部日志">
+                <svg class="i" style="width:13px;height:13px"><use href="#i-copy"/></svg>
+              </button>
+              <button class="btn ico ghost" onclick="exportLog()" title="导出日志文件" aria-label="导出日志">
+                <svg class="i" style="width:13px;height:13px"><use href="#i-dl"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="term-row">
+            <div class="fpills" role="group" aria-label="日志分类筛选">
+              <button class="fpill act" data-filter="ALL" onclick="setLogFilter('ALL')">ALL</button>
+              <button class="fpill" data-filter="web" onclick="setLogFilter('web')">WEB</button>
+              <button class="fpill" data-filter="daemon" onclick="setLogFilter('daemon')">DAEMON</button>
+              <button class="fpill" data-filter="app" onclick="setLogFilter('app')">APP</button>
+            </div>
+            <select class="mini" id="logLevel" onchange="renderLog()" aria-label="日志级别筛选">
+              <option value="ALL">全部级别</option>
+              <option value="warn">警告以上</option>
+              <option value="err">仅错误</option>
+            </select>
+            <span class="search" style="flex:1;min-width:110px">
+              <svg class="i" style="width:12px;height:12px;color:var(--dim)"><use href="#i-search"/></svg>
+              <input type="text" id="logSearch" oninput="onLogSearch(this.value)" placeholder="过滤关键词…" aria-label="搜索日志内容">
+            </span>
+          </div>
+        </div>
+        <div class="term-body" id="log" tabindex="0" role="log" aria-live="off" aria-label="运行日志"></div>
+        <div class="term-ft">
+          <div class="g"><span class="live-dot"></span><span>IPC 通道 127.0.0.1:48765</span></div>
+          <div class="g"><span id="logTotal">缓冲 0 行</span><span class="sep">|</span><span>UTF-8</span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="g">
+    <svg class="i" style="width:12px;height:12px"><use href="#i-cpu"/></svg>
+    <span>WorkBuddy 控制台 · AIWK 本地服务</span>
+    <span class="sep">|</span>
+    <span class="mono">本地 / 无外网依赖</span>
+  </div>
+  <div class="g"><span id="footState">等待服务启动</span></div>
+</footer>
+
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
+<!-- 首次配对/首次连接引导 -->
+<div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="fpTitle">
+  <div class="modal-card">
+    <div class="modal-ico"><svg class="i" style="width:20px;height:20px"><use href="#i-bt"/></svg></div>
+    <h3 id="fpTitle">首次连接这台设备</h3>
+    <p>控制台会在后台扫描并连接 WorkBuddy 硬件终端。请先确认设备已开机，并停留在 WorkBuddy 页面。</p>
+    <div class="modal-addr" id="fpAddr">未识别地址</div>
+    <p style="font-size:11.5px;color:var(--dim)">连接成功后本提示不再出现；换新设备时会重新询问。</p>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal()">稍后再说</button>
+      <button class="btn pri" onclick="confirmConnect()">立即连接</button>
+    </div>
+  </div>
+</div>
+
+<!-- 命令面板 -->
+<div id="palette" class="palette" role="dialog" aria-modal="true" aria-label="命令面板">
+  <div class="palette-card">
+    <div class="palette-in">
+      <svg class="i" style="width:15px;height:15px;color:var(--accent)"><use href="#i-search"/></svg>
+      <input id="paletteInput" type="text" placeholder="输入指令或关键词…" oninput="renderPalette(this.value)" autocomplete="off">
+      <kbd class="kbd">ESC</kbd>
+    </div>
+    <div class="palette-list" id="paletteList"></div>
+    <div class="palette-ft"><span>↑↓ 选择</span><span>Enter 执行</span><span>Ctrl K 开关面板</span></div>
+  </div>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+// 日志增量判据：后端 /api/log 返回 {seq, lines}，seq 单调递增。
+// 不能用 lines.length —— 环形缓冲(deque maxlen)写满后长度恒定不变，会永久冻结。
+let lastLogSeq = -1;
+let lastLogLines = [];
+let daemonRunning = false;
+let firstPairDismissed = false;
+const SCAN_TIMEOUT_SEC = 20;
+const RESCAN_INTERVAL_SEC = 25;
+
+const ST_COLOR = {RUNNING:'#22d3ee', COMPLETED:'#34d399', IDLE:'#94a3b8',
+                  ERROR:'#fb7185', NEED_APPROVAL:'#fbbf24', NEED_ANSWER:'#818cf8'};
+const ST_LABEL = {RUNNING:'正在执行', COMPLETED:'已完成', IDLE:'空闲',
+                  ERROR:'出错', NEED_APPROVAL:'待审批', NEED_ANSWER:'待回答'};
+const TAG_CLASS = {web:'web', daemon:'daemon', app:'app', tray:'tray'};
+
+let lastSessions = [];
+// 会话总数（status_list.count 的新语义）。设备未声明 caps bit3 时恒等于
+// 下发条数，前端据此决定要不要显示「共 N 项 · 显示 M」。
+let lastSessCount = 0;
+let sessionFilter = 'ALL';
+let connectedSince = 0;      // 本次「已连接」起始时刻（ms），断开清零
+let pingMs = null;
+
+function fmtCredit(v){ const x = Number(v||0); return x.toLocaleString('zh-CN',{maximumFractionDigits:2}); }
+function esc(s){
+  const m={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+  return String(s==null?'':s).replace(/[&<>"']/g, c=>m[c]||c);
+}
+function svg(id, size){
+  const s = size || 15;
+  return '<svg class="i" style="width:'+s+'px;height:'+s+'px"><use href="#'+id+'"/></svg>';
+}
+
+/* ---------------- 主题 ---------------- */
+const THEMES = ['graphite','nord','warm','sage','light'];
+function setTheme(name){
+  if(THEMES.indexOf(name) < 0) name = 'graphite';
+  document.documentElement.setAttribute('data-theme', name);
+  try{ localStorage.setItem('aiwk-theme', name); }catch(e){}
+  $$('#themeSeg button').forEach(b=>b.classList.toggle('act', b.getAttribute('data-theme') === name));
+}
+function initTheme(){
+  let name = 'graphite';
+  try{ name = localStorage.getItem('aiwk-theme') || 'graphite'; }catch(e){}
+  setTheme(name);
+}
+
+/* ---------------- Toast ---------------- */
+function toast(msg, type){
+  const box = $('toasts');
+  if(!box) return;
+  while(box.children.length >= 3) box.removeChild(box.firstChild);
+  const el = document.createElement('div');
+  el.className = 'toast' + (type ? ' ' + type : '');
+  const icon = type === 'ok' ? 'i-check' : (type === 'err' ? 'i-alert' : (type === 'warn' ? 'i-alert' : 'i-info'));
+  el.innerHTML = '<span class="ti">' + svg(icon, 15) + '</span><span>' + esc(msg) + '</span>';
+  box.appendChild(el);
+  requestAnimationFrame(()=>el.classList.add('show'));
+  setTimeout(()=>{
+    el.classList.remove('show');
+    setTimeout(()=>{ if(el.parentNode) el.parentNode.removeChild(el); }, 300);
+  }, 3000);
+}
+
+/* ---------------- 剪贴板（局域网 http 下 clipboard API 不可用，需回退） ---------------- */
+async function copyText(text, okMsg){
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext){
+      await navigator.clipboard.writeText(text);
+    }else{
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    toast(okMsg || '已复制', 'ok');
+  }catch(e){ toast('复制失败，请手动选中复制', 'err'); }
+}
+
+/* ---------------- 日志 ---------------- */
+let logFilter = 'ALL';
+let logQuery = '';
+
+function parseLog(line){
+  const s = String(line == null ? '' : line);
+  let m = s.match(/^\[(\d{2}:\d{2}:\d{2})\]\s*\[([A-Za-z]+)\]\s*([\s\S]*)$/);
+  if(m) return {time:m[1], tag:m[2].toLowerCase(), text:m[3]};
+  m = s.match(/^\[(\d{2}:\d{2}:\d{2})\]\s*([\s\S]*)$/);
+  if(m) return {time:m[1], tag:'', text:m[2]};
+  return {time:'', tag:'', text:s};
+}
+function levelOf(text){
+  if(/失败|错误|异常|超时|断开|error|failed|timeout|exception/i.test(text)) return 'err';
+  if(/警告|重试|未找到|未配置|暂停|warn/i.test(text)) return 'warn';
+  return '';
+}
+
+function renderLog(){
+  const box = $('log');
+  if(!box) return;
+  const levelSel = $('logLevel') ? $('logLevel').value : 'ALL';
+  const all = lastLogLines.map(parseLog);
+  const items = all.filter(x=>{
+    const okTag = (logFilter === 'ALL') || (x.tag === logFilter.toLowerCase());
+    const okQ = !logQuery || x.text.toLowerCase().includes(logQuery) || x.tag.includes(logQuery);
+    const lv = levelOf(x.text);
+    const okLv = levelSel === 'ALL'
+      || (levelSel === 'warn' && (lv === 'warn' || lv === 'err'))
+      || (levelSel === 'err' && lv === 'err');
+    return okTag && okQ && okLv;
+  });
+  if($('logCount')) $('logCount').textContent = items.length + ' 条';
+  if($('logTotal')) $('logTotal').textContent = '缓冲 ' + all.length + ' 行 · 显示 ' + items.length;
+
+  if(items.length === 0){
+    box.innerHTML = '<div class="term-empty">'
+      + (all.length === 0 ? '暂无日志输出' : '暂无符合筛选条件的日志')
+      + '</div>';
+    return;
+  }
+  box.innerHTML = items.map(x=>{
+    const cls = levelOf(x.text);
+    const tc = TAG_CLASS[x.tag] || '';
+    const tagHtml = x.tag ? '<span class="lg-tag ' + tc + '">' + esc(x.tag) + '</span>' : '';
+    return '<div class="lg">'
+      + '<span class="lg-t">' + (x.time ? '[' + esc(x.time) + ']' : '') + '</span>'
+      + tagHtml
+      + '<span class="lg-m' + (cls ? ' ' + cls : '') + '">' + esc(x.text) + '</span>'
+      + '</div>';
+  }).join('');
+  const auto = $('autoScroll');
+  if(!auto || auto.checked) box.scrollTop = box.scrollHeight;
+}
+
+function setLogFilter(f){
+  logFilter = f;
+  $$('.fpill').forEach(b=>b.classList.toggle('act', b.getAttribute('data-filter') === f));
+  renderLog();
+}
+function onLogSearch(v){ logQuery = String(v||'').trim().toLowerCase(); renderLog(); }
+
+async function copyLog(){
+  if(!lastLogLines.length){ toast('暂无日志可复制'); return; }
+  await copyText(lastLogLines.join('\n'), '已复制 ' + lastLogLines.length + ' 行日志');
+}
+
+function exportLog(){
+  if(!lastLogLines.length){ toast('暂无日志可导出', 'warn'); return; }
+  const d = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  const name = 'workbuddy-log-' + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate())
+             + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.txt';
+  const blob = new Blob([lastLogLines.join('\n')], {type:'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast('已导出 ' + name, 'ok');
+}
+
+/* ---------------- 会话 ---------------- */
+function filterSessions(f){
+  sessionFilter = f;
+  $$('#sessSeg button').forEach(b=>b.classList.toggle('act', b.getAttribute('data-f') === f));
+  renderSessions(lastSessions);
+}
+
+function renderSessions(list){
+  lastSessions = Array.isArray(list) ? list : [];
+  const box = $('sessions');
+  if(!box) return;
+  const n = lastSessions.length;
+  // 这两个数字含义不同，界面上必须说清：
+  //   n        = 正在推给设备的条数（设备最多显示 3 条）
+  //   sessTotal = 会话总数（来自 status_list.count 的新语义）
+  // 老固件不改语义时 sessTotal 恒等于 n，此时不显示总数，免得写成「共 3 / 共 3」。
+  const total = Number(lastSessCount) || 0;
+  if($('sessBadge')) $('sessBadge').textContent = (total > n)
+    ? ('共 ' + total + ' 项 · 显示 ' + n)
+    : ('共 ' + n + ' 项');
+  if($('cnt')) $('cnt').textContent = n;
+  if($('ansCount')) $('ansCount').textContent = lastSessions.filter(t=>t.msg).length;
+  // daemon 给每条会话写的 worker 都是「当前发现的 worker 端口总数」（同一个值），
+  // 相加会把 2 个端口 ×3 条会话算成 ×6，取最大值才是真实端口数。
+  if($('workerSum')) $('workerSum').textContent = n
+    ? '×' + lastSessions.reduce((s,t)=>Math.max(s, Number(t.worker)||0), 0)
+    : '--';
+
+  const shown = lastSessions.filter(t=> sessionFilter === 'ALL' || t.state === sessionFilter);
+
+  if(n === 0){
+    box.innerHTML = '<div class="empty-state">'
+      + '<div class="ico2">' + svg('i-chat', 22) + '</div>'
+      + '<h4>暂无活动会话</h4>'
+      + '<p>当前没有正由 WorkBuddy 调度的任务。在桌面端发起任务后会在这里自动出现。</p>'
+      + '</div>';
+    return;
+  }
+  if(shown.length === 0){
+    box.innerHTML = '<div class="empty-state"><h4>没有符合条件的会话</h4>'
+      + '<p>换个筛选条件试试，或选「全部」。</p></div>';
+    return;
+  }
+
+  let rows = '';
+  shown.forEach((t,i)=>{
+    // 颜色只从白名单取，其余字段一律转义 —— 它们来自转录文本，不可信。
+    const c = ST_COLOR[t.state] || '#22d3ee';
+    const label = ST_LABEL[t.state] || t.state || '--';
+    const w = Number(t.worker) || 0;
+    rows += '<tr>'
+      + '<td><div class="idc">'
+      +   '<span class="led" style="background:' + c + ';color:' + c + '"></span>'
+      +   '<div><div class="sid">#' + String(i+1).padStart(2,'0') + '</div>'
+      +   '<div class="sname" title="' + esc(t.name || 'task') + '">' + esc(t.name || 'task') + '</div></div>'
+      + '</div></td>'
+      + '<td><span class="chip">' + esc(t.model || '--') + '</span></td>'
+      + '<td class="mono-cell">' + fmtCredit(t.credit) + '</td>'
+      + '<td><span class="st' + (t.state === 'RUNNING' ? ' live' : '') + '" style="color:' + c
+      +   ';background:' + c + '1f;border-color:' + c + '4d"><span class="d"></span>' + esc(label) + '</span></td>'
+      + '<td class="mono-cell" style="color:' + (t.msg ? '#22d3ee' : 'var(--dim)') + '">'
+      +   '<span title="' + (t.msg ? esc(t.msg) : '') + '">' + (t.msg ? '待答' : '—') + '</span></td>'
+      + '</tr>';
+  });
+  box.innerHTML = '<div class="tw"><table><thead><tr>'
+    + '<th>会话 / 任务</th><th>模型</th><th>积分</th><th>状态</th><th>待办</th>'
+    + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+
+/* ---------------- 顶部状态 ---------------- */
+function renderTopState(d){
+  const on = !!d.running;
+  const conn = on && d.connected === true;
+  daemonRunning = on;
+
+  const badge = $('badge');
+  badge.className = 'badge ' + (on ? (conn ? 'on' : 'mid') : 'off');
+  $('btext').textContent = on
+    ? (conn ? '设备已连接' : '服务运行中 · 设备未连接')
+    : '服务未启动';
+  const md = $('markDot');
+  if(md) md.classList.toggle('on', conn);
+
+  const btn = $('btnToggle');
+  btn.className = 'btn ' + (on ? 'stop' : 'start');
+  $('btnToggleText').textContent = on ? '停止服务' : '启动服务';
+
+  const cs = $('conn');
+  cs.className = 'chipst ' + (conn ? 'ok' : 'er');
+  cs.innerHTML = '<span class="d"></span>' + (conn ? '在线' : '离线');
+
+  const cf = $('connFoot');
+  if(cf){
+    cf.className = 'chipst ' + (conn ? 'ok' : (on ? 'wn' : ''));
+    cf.textContent = conn ? '链路正常' : (on ? '等待设备' : '服务未启动');
+  }
+  if($('footState')) $('footState').textContent = on
+    ? (conn ? '设备已连接 · 运行中' : '服务运行中 · 设备未连接')
+    : '等待服务启动';
+  if($('liveTag')){
+    $('liveTag').textContent = conn ? '链路正常' : (on ? '等待设备' : '未启动');
+    $('liveTag').style.color = conn ? 'var(--ok)' : (on ? 'var(--warn)' : 'var(--dim)');
+  }
+
+  // 已连接时长：连接态开始计时，断开清零
+  if(conn){
+    if(!connectedSince) connectedSince = Date.now();
+  }else{
+    connectedSince = 0;
+    if($('uptimeVal')) $('uptimeVal').textContent = '00:00:00';
+  }
+}
+
+function tickUptime(){
+  if(!connectedSince || !$('uptimeVal')) return;
+  const s = Math.max(0, Math.floor((Date.now() - connectedSince)/1000));
+  const pad = n => String(n).padStart(2,'0');
+  $('uptimeVal').textContent = pad(Math.floor(s/3600)) + ':' + pad(Math.floor(s%3600/60)) + ':' + pad(s%60);
+}
+
+function renderScan(d){
+  const box = $('scanBox');
+  if(!box) return;
+  const scanning = d.scanning === true;
+  const rescanRemain = Number(d.rescan_remaining) || 0;
+  const paused = d.search_paused === true;
+  const show = !!d.running && !d.connected && (scanning || rescanRemain > 0 || paused);
+  box.classList.toggle('show', show);
+  // 卡片里的「扫描」行始终反映真实状态，不必展开提示区才能看到
+  if($('scanState')){
+    $('scanState').textContent = d.connected ? '已连接'
+      : (paused ? '已暂停' : (scanning ? '搜索中 ' + Math.round(Number(d.scan_elapsed)||0) + 's'
+      : (rescanRemain > 0 ? '等待重试 ' + Math.ceil(rescanRemain) + 's' : '空闲')));
+  }
+  if(!show) return;
+  const label = $('scanLabel'), timeEl = $('scanTime'), bar = $('scanBar'), sub = $('scanSub');
+  if(paused){
+    label.textContent = '已暂停自动连接';
+    timeEl.textContent = '';
+    bar.style.width = '0%';
+    sub.textContent = '设备不会被自动连接；关闭顶部「暂停搜索」可恢复。';
+  }else if(scanning){
+    const el = Number(d.scan_elapsed) || 0;
+    label.textContent = '正在搜索设备…';
+    timeEl.textContent = Math.round(el) + 's';
+    bar.style.width = Math.min(100, Math.round(el/SCAN_TIMEOUT_SEC*100)) + '%';
+    sub.textContent = '请确认设备已开机并停在 WorkBuddy 页面；最长约 45 秒。';
+  }else if(rescanRemain > 0){
+    const wait = Math.ceil(rescanRemain);
+    label.textContent = '未找到设备，准备重试';
+    timeEl.textContent = wait + 's';
+    bar.style.width = Math.max(0, Math.min(100, Math.round(rescanRemain/RESCAN_INTERVAL_SEC*100))) + '%';
+    sub.textContent = '将自动重试；确认设备已开机、蓝牙可用。';
+  }
+}
+
+// 弱网下一轮 2s 可能还没回来，重入会让早发出的旧响应覆盖新状态。
+let statusBusy = false;
+let logBusy = false;
+
+async function refreshStatus(){
+  if(statusBusy) return;
+  statusBusy = true;
+  const t0 = performance.now();
+  try{
+    const r = await fetch('/api/status');
+    const d = await r.json();
+    pingMs = Math.max(0, Math.round(performance.now() - t0));
+    if($('pingVal')) $('pingVal').textContent = pingMs + 'ms';
+
+    renderTopState(d);
+    if($('addr')) $('addr').textContent = d.address || '--';
+    // 固件版本 / 能力位来自设备的 hello 握手帧。caps 为 null 表示还没握手
+    // （老固件不发 hello，或刚连上还没收到），要和"握手了但没有任何能力"
+    // 区分开——后者才说明固件功能不全。
+    if($('devFw')) $('devFw').textContent = d.device_fw
+      ? (d.device_fw + (d.device_proto ? ' / p' + d.device_proto : ''))
+      : '--';
+    if($('devCaps')){
+      const caps = d.device_caps;
+      $('devCaps').textContent = (caps === null || caps === undefined)
+        ? '未握手' : d.device_caps_text;
+      $('devCaps').style.color = (caps === null || caps === undefined)
+        ? 'var(--dim)' : 'var(--ok)';
+    }
+    if($('batt')) $('batt').textContent = (d.battery != null) ? d.battery + '%' : '--%';
+    if($('battTop')) $('battTop').textContent = (d.battery != null) ? d.battery + '%' : '--';
+
+    // ---- 积分 ----
+    const c = d.credit;
+    const hint = $('creditHint');
+    if(c && c.total){
+      $('remain').textContent = Math.round(c.remain).toLocaleString();
+      $('total').textContent = Math.round(c.total).toLocaleString();
+      const used = Math.max(0, c.total - c.remain);
+      const pct = c.total > 0 ? Math.round(used/c.total*100) : 0;
+      $('usagebar').style.width = Math.min(100, pct) + '%';
+      if($('usageWrap')) $('usageWrap').className = 'bar' + (pct >= 80 ? ' er' : (pct >= 55 ? ' wn' : ''));
+      if($('usedPct')) $('usedPct').textContent = '已消耗 ' + pct + '%';
+      const cst = $('creditState');
+      if(cst){
+        const left = 100 - pct;
+        cst.className = 'chipst ' + (left >= 50 ? 'ok' : (left >= 20 ? 'wn' : 'er'));
+        cst.textContent = left >= 50 ? '储备充足' : (left >= 20 ? '注意余额' : '余额偏低');
+      }
+      if(hint){ hint.className = 'hint'; hint.textContent = ''; }
+    }else{
+      $('remain').textContent='--'; $('total').textContent='--'; $('usagebar').style.width='0%';
+      if($('usageWrap')) $('usageWrap').className = 'bar';
+      if($('usedPct')) $('usedPct').textContent = '已消耗 --';
+      if($('creditState')){ $('creditState').className = 'chipst'; $('creditState').textContent = '未同步'; }
+      if(hint){
+        if(d.login_state === 'running' && d.login_msg){
+          hint.textContent = d.login_msg; hint.className = 'hint warn';
+        }else if(d.login_state === 'error' && d.login_msg){
+          hint.textContent = d.login_msg; hint.className = 'hint err';
+        }else{
+          hint.textContent = d.credit_reason || '';
+          hint.className = 'hint' + (d.credit_reason ? ' warn' : '');
+        }
+      }
+    }
+    updateLoginBtn(d);
+
+    // ---- 开关与音量 ----
+    $('autostart').checked = !!d.autostart;
+    $('devAnswer').checked = d.device_answer !== false;
+    $('searchPause').checked = !!d.search_paused;
+    // 滑块：拖动/保存后 2.5s 内不用轮询值回写，否则拖到一半会被打回原值。
+    if(Date.now() - beepVolHold > 2500){
+      const bv = (d.beep_vol == null) ? 100 : d.beep_vol;
+      $('beepVol').value = bv;
+      $('beepVolVal').textContent = bv;
+    }
+    $('btnBeepTest').disabled = !d.connected;
+
+    lastSessCount = Number(d.sess_total) || 0;
+    renderSessions(d.sessions);
+    renderScan(d);
+
+    // 首次连接引导：服务在跑、设备没连、且这台设备没记录过 → 自动弹一次
+    if(d.connected){
+      $('modal').classList.remove('show');
+    }else if(!firstPairDismissed && d.running && d.first_pair === true){
+      $('fpAddr').textContent = d.address || '未识别地址';
+      $('modal').classList.add('show');
+    }
+  }catch(e){
+    if($('pingVal')) $('pingVal').textContent = '超时';
+  }finally{
+    statusBusy = false;
+  }
+}
+
+async function refreshLog(){
+  if(logBusy) return;
+  logBusy = true;
+  try{
+    const r = await fetch('/api/log');
+    const d = await r.json();
+    if(d.seq === lastLogSeq) return;     // 环形缓冲满载后长度恒定，只能按 seq 判增量
+    lastLogSeq = d.seq;
+    lastLogLines = Array.isArray(d.lines) ? d.lines : [];
+    renderLog();
+  }catch(e){}finally{
+    logBusy = false;
+  }
+}
+
+/* ---------------- 服务控制 ---------------- */
+function doStartStop(running){
+  const btn = $('btnToggle');
+  btn.disabled = true;
+  fetch('/api/' + (running ? 'stop' : 'start'), {method:'POST'})
+    .then(r=>r.json()).catch(()=>{})
+    .finally(()=>{ btn.disabled = false; setTimeout(refreshStatus, 300); });
+}
+
+async function toggle(){
+  const running = daemonRunning;      // 用状态变量，不用按钮文案反推
+  if(!running){
+    try{
+      const d = await (await fetch('/api/status')).json();
+      if(!firstPairDismissed && d.first_pair === true){
+        $('fpAddr').textContent = d.address || '未识别地址';
+        $('modal').classList.add('show');
+        return;
+      }
+    }catch(e){}
+  }
+  doStartStop(running);
+}
+
+function closeModal(){ $('modal').classList.remove('show'); }
+
+async function confirmConnect(){
+  firstPairDismissed = true;
+  closeModal();
+  try{
+    const d = await (await fetch('/api/status')).json();
+    if(d.running){ return; }           // 默认自动启动时服务已在跑，不重复 start
+  }catch(e){}
+  doStartStop(false);
+}
+
+async function toggleAutostart(){
+  const on = $('autostart').checked;
+  try{
+    await fetch('/api/autostart', {method:'POST', body:JSON.stringify({on:on})});
+    toast(on ? '已开启开机自启' : '已关闭开机自启', 'ok');
+  }catch(e){ toast('设置失败，请稍后重试', 'err'); }
+}
+
+function updateLoginBtn(d){
+  const btn = $('btnLogin');
+  if(!btn) return;
+  const txt = $('btnLoginText');
+  const needLogin = !(d.credit && d.credit.total);
+  if(d.login_state === 'running'){
+    btn.style.display = ''; btn.disabled = true;
+    if(txt) txt.textContent = '登录中…请在浏览器完成授权';
+  }else if(needLogin){
+    btn.style.display = ''; btn.disabled = false;
+    if(txt) txt.textContent = d.login_state === 'done' ? '重新登录' : '一键登录';
+  }else{
+    btn.style.display = 'none';
+  }
+}
+
+async function doLogin(){
+  const btn = $('btnLogin');
+  btn.disabled = true;
+  const txt = $('btnLoginText'); if(txt) txt.textContent = '登录中…';
+  try{
+    const r = await fetch('/api/login', {method:'POST'});
+    const d = await r.json();
+    if(d.ok === false) toast('登录已在进行中，请先完成浏览器授权', 'warn');
+  }catch(e){
+    toast('无法发起登录，请稍后重试', 'err');
+  }
+}
+
+async function toggleDeviceAnswer(){
+  const on = $('devAnswer').checked;
+  try{
+    await fetch('/api/device-answer', {method:'POST', body:JSON.stringify({on:on})});
+    toast(on ? '已允许设备端作答' : '已关闭设备端作答', 'ok');
+  }catch(e){ toast('设置失败，请稍后重试', 'err'); }
+}
+
+/* ---------------- 提示音 ---------------- */
+let beepVolHold = 0;
+
+function onBeepVolInput(){
+  beepVolHold = Date.now();
+  $('beepVolVal').textContent = $('beepVol').value;
+}
+
+function setQuickVolume(v){
+  $('beepVol').value = v;
+  beepVolHold = Date.now();
+  $('beepVolVal').textContent = v;
+  saveBeepVol();
+}
+
+async function saveBeepVol(){
+  const vol = parseInt($('beepVol').value, 10) || 0;
+  beepVolHold = Date.now();
+  $('beepVolVal').textContent = vol;
+  try{
+    const r = await fetch('/api/beep-volume', {method:'POST', body:JSON.stringify({vol:vol})});
+    const d = await r.json();
+    if(!d.ok) toast('设备未连接，音量已保存，连上后自动生效', 'warn');
+    else toast(vol === 0 ? '提示音已静音' : '提示音音量 ' + d.vol, 'ok');
+  }catch(e){ toast('设置失败，请稍后重试', 'err'); }
+}
+
+async function testBeep(){
+  if((parseInt($('beepVol').value, 10) || 0) === 0){
+    toast('当前音量为 0（静音），试听不会出声', 'warn'); return;
+  }
+  try{
+    const r = await fetch('/api/test-beep', {method:'POST'});
+    const d = await r.json();
+    toast(d.ok ? '已发送试听，请留意设备' : '设备未连接，无法试听', d.ok ? 'ok' : 'err');
+  }catch(e){ toast('设置失败，请稍后重试', 'err'); }
+}
+
+async function toggleSearchPause(){
+  const on = $('searchPause').checked;
+  try{
+    await fetch('/api/search-pause', {method:'POST', body:JSON.stringify({on:on})});
+    toast(on ? '已暂停自动连接' : '已恢复自动连接', 'ok');
+  }catch(e){ toast('设置失败，请稍后重试', 'err'); }
+  setTimeout(refreshStatus, 300);
+}
+
+/* ---------------- 投递 ---------------- */
+let wbLive = [];
+
+function wbLiveText(){
+  if(!wbLive.length) return '网关在线 · 无活会话';
+  const s = wbLive[0];
+  return '活会话 ' + String(s.sessionId||'').slice(0,8) + ' · 端口 ' + s.port;
+}
+
+function renderPorts(gw, liveCount){
+  const box = $('portList');
+  if(!box) return;
+  if($('liveCount')) $('liveCount').textContent = (typeof liveCount === 'number') ? (liveCount + ' 个') : '--';
+  const ports = (gw && gw.ports) || [];
+  if(!ports.length){
+    box.innerHTML = '<div class="port empty">未发现 WorkBuddy 端口</div>';
+  }else{
+    const shown = ports.slice(0, 4);
+    const online = !!(gw && gw.online);
+    let html = shown.map(p=>'<div class="port"><span class="p">:' + esc(p) + '</span>'
+      + '<span class="s' + (online ? '' : ' off') + '" title="' + (online ? '监听中' : '网关未运行') + '"></span></div>').join('');
+    if(ports.length > shown.length){
+      html += '<div class="port empty">另有 ' + (ports.length - shown.length) + ' 个端口未列出</div>';
+    }
+    box.innerHTML = html;
+  }
+  const st = $('gwState');
+  if(st){
+    const online = !!(gw && gw.online);
+    st.className = 'chipst ' + (online ? 'ok' : 'er');
+    st.textContent = online ? '网关在线' : '网关未运行';
+  }
+  if($('secretState')) $('secretState').textContent = (gw && gw.secret) ? '密钥 ✓' : '密钥 ✗';
+  if($('cliState')) $('cliState').textContent = (gw && gw.cli) ? 'CLI ✓' : 'CLI ✗';
+}
+
+async function refreshWbLive(){
+  try{
+    const d = await (await fetch('/api/wb-live')).json();
+    wbLive = d.sessions || [];
+    const gw = d.gateway || {};
+    renderPorts(gw, wbLive.length);
+
+    const el = $('wbLiveBadge');
+    if(!gw.online){
+      el.className = 'chipst er';
+      el.textContent = '网关未运行' + (gw.count ? '（' + gw.count + ' 个端口无密钥）' : '') + ' · 投不出去';
+    }else if(wbLive.length){
+      el.className = 'chipst ok';
+      el.textContent = wbLiveText();
+    }else{
+      el.className = 'chipst wn';
+      el.textContent = '网关在线 · 无活会话';
+    }
+    const cwd = $('wbJobCwd');
+    if(cwd && !cwd.value){
+      let local = '';
+      try{ local = localStorage.getItem('aiwk-job-cwd') || ''; }catch(e){}
+      const v = local || (d.job && d.job.cwd) || '';
+      if(v) cwd.value = v;
+    }
+    if($('wbCliTip')) $('wbCliTip').textContent = !d.cli ? '未找到 WorkBuddy CLI'
+      : (gw.online ? '网关在线' : 'CLI 兜底需登录');
+  }catch(e){
+    // 接口失败必须显式回写，否则占位文案「检测中…」会一直挂在那儿。
+    const st = $('gwState');
+    if(st){ st.className = 'chipst er'; st.textContent = '读取失败'; }
+    const box = $('portList');
+    if(box) box.innerHTML = '<div class="port empty">状态读取失败 · 请点刷新重试</div>';
+    const el = $('wbLiveBadge');
+    if(el){ el.className = 'chipst er'; el.textContent = '网关状态读取失败'; }
+  }
+}
+
+function wbShow(res){
+  const el = $('wbResult');
+  el.className = 'hint' + (res.ok ? ' ok' : ' err');
+  const bits = [res.kind === 'job' ? '新建任务' : '回复活会话', res.ok ? '成功' : '失败'];
+  if(res.ok){
+    if(res.sessionId) bits.push('会话 ' + String(res.sessionId).slice(0,8));
+    if(res.jobId) bits.push('任务 ' + res.jobId);
+    if(res.port) bits.push('端口 ' + res.port);
+  }else{
+    bits.push(res.err || '未知错误');
+  }
+  el.textContent = bits.join(' · ');
+}
+
+// 目录只在本地记住，不单独发请求：/api/wb-deliver 的 target=job 分支会先存目录再派发，
+// 为了「存目录」去打一次会把占位文字真的当任务提交（review 修复）。
+// 真正投递时 cwd 随 body 一起走，后端 target=job 时顺带把它记进配置。
+function onWbCwdChange(){
+  const v = $('wbJobCwd').value.trim();
+  try{
+    if(v) localStorage.setItem('aiwk-job-cwd', v);
+    else localStorage.removeItem('aiwk-job-cwd');
+    toast(v ? '新任务目录已记住，下次投递生效' : '已改为使用后端默认目录', 'ok');
+  }catch(e){}
+}
+
+async function wbSend(){
+  const text = $('wbText').value.trim();
+  if(!text){ toast('先输入要投递的内容', 'err'); return; }
+  const btn = $('btnWbSend');
+  btn.disabled = true; $('btnWbSendText').textContent = '投递中…';
+  try{
+    const r = await fetch('/api/wb-deliver', {method:'POST', body:JSON.stringify({
+      text:text, target:$('wbTarget').value, cwd:$('wbJobCwd').value.trim()})});
+    const d = await r.json();
+    wbShow(d);
+    toast(d.ok ? '投递成功' : ('投递失败：' + (d.err || '')), d.ok ? 'ok' : 'err');
+    refreshWbLive();
+  }catch(e){
+    wbShow({ok:false, err:'请求失败，请确认控制台服务在运行'});
+    toast('投递失败', 'err');
+  }finally{
+    btn.disabled = false; $('btnWbSendText').textContent = '投递';
+  }
+}
+
+function fillQuickPrompt(text){
+  $('wbText').value = text;
+  updateCharCount();
+  $('wbText').focus();
+}
+
+function updateCharCount(){
+  const n = ($('wbText').value || '').length;
+  if($('charCount')) $('charCount').textContent = n + ' 字';
+}
+
+/* ---------------- 命令面板 ---------------- */
+let paletteItems = [];
+let paletteActive = 0;
+
+function consoleCommands(){
+  return [
+    {title: daemonRunning ? '停止服务' : '启动服务', tag:'服务', run: ()=>toggle()},
+    {title:'一键登录 WorkBuddy', tag:'账号', run: ()=>doLogin()},
+    {title:'刷新活会话与端口', tag:'设备', run: ()=>refreshWbLive()},
+    {title:'立即刷新状态', tag:'数据', run: ()=>{ refreshStatus(); refreshLog(); }},
+    {title:( $('autostart').checked ? '关闭' : '开启') + '开机自启', tag:'设备', run: ()=>{ $('autostart').checked = !$('autostart').checked; toggleAutostart(); }},
+    {title:'提示音静音', tag:'设备', run: ()=>setQuickVolume(0)},
+    {title:'试听提示音', tag:'设备', run: ()=>testBeep()},
+    {title:'跳到日志搜索', tag:'日志', run: ()=>{ closePalette(); $('logSearch').focus(); }},
+    {title:'复制全部日志', tag:'日志', run: ()=>copyLog()},
+    {title:'导出日志文件', tag:'日志', run: ()=>exportLog()},
+    {title:'重置日志筛选', tag:'日志', run: ()=>{ setLogFilter('ALL'); $('logSearch').value=''; onLogSearch(''); $('logLevel').value='ALL'; renderLog(); }},
+    {title:'主题：石墨深灰', tag:'外观', run: ()=>setTheme('graphite')},
+    {title:'主题：极地冰蓝', tag:'外观', run: ()=>setTheme('nord')},
+    {title:'主题：暖砂低蓝光', tag:'外观', run: ()=>setTheme('warm')},
+    {title:'主题：松林护眼', tag:'外观', run: ()=>setTheme('sage')},
+    {title:'主题：素雅浅色', tag:'外观', run: ()=>setTheme('light')}
+  ];
+}
+
+function openPalette(){
+  $('palette').classList.add('show');
+  const inp = $('paletteInput');
+  inp.value = ''; paletteActive = 0;
+  renderPalette('');
+  setTimeout(()=>inp.focus(), 10);
+}
+function closePalette(){ $('palette').classList.remove('show'); }
+
+function renderPalette(q){
+  const kw = String(q||'').trim().toLowerCase();
+  paletteItems = consoleCommands().filter(c=>
+    !kw || c.title.toLowerCase().includes(kw) || c.tag.toLowerCase().includes(kw));
+  if(paletteActive >= paletteItems.length) paletteActive = 0;
+  const box = $('paletteList');
+  if(!paletteItems.length){
+    box.innerHTML = '<div class="term-empty">没有匹配的指令</div>';
+    return;
+  }
+  box.innerHTML = paletteItems.map((c,i)=>
+    '<div class="pitem' + (i === paletteActive ? ' act' : '') + '" onclick="runPalette(' + i + ')"'
+    + ' onmouseenter="paletteActive=' + i + '">'
+    + '<span style="font-size:10px;color:var(--dim);font-family:var(--mono);width:34px">' + esc(c.tag) + '</span>'
+    + '<span>' + esc(c.title) + '</span>'
+    + '<span class="hint-k">Enter</span></div>').join('');
+}
+
+function runPalette(i){
+  const c = paletteItems[i];
+  closePalette();
+  if(c) setTimeout(()=>c.run(), 30);
+}
+
+/* ---------------- 快捷键 ---------------- */
+document.addEventListener('keydown', e=>{
+  const paletteOpen = $('palette').classList.contains('show');
+  if((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')){
+    e.preventDefault();
+    if(paletteOpen) closePalette(); else openPalette();
+    return;
+  }
+  if(paletteOpen){
+    if(e.key === 'Escape'){ e.preventDefault(); closePalette(); }
+    else if(e.key === 'ArrowDown'){
+      e.preventDefault();
+      paletteActive = Math.min(paletteItems.length - 1, paletteActive + 1);
+      renderPalette($('paletteInput').value);
+    }else if(e.key === 'ArrowUp'){
+      e.preventDefault();
+      paletteActive = Math.max(0, paletteActive - 1);
+      renderPalette($('paletteInput').value);
+    }else if(e.key === 'Enter'){
+      e.preventDefault();
+      runPalette(paletteActive);
+    }
+    return;
+  }
+  if(e.key === 'Escape' && $('modal').classList.contains('show')) closeModal();
+  if((e.ctrlKey || e.metaKey) && e.key === 'Enter' && document.activeElement === $('wbText')){
+    e.preventDefault(); wbSend();
+  }
+});
+
+/* ---------------- 初始化 ---------------- */
+initTheme();
+$('modal').addEventListener('click', e=>{ if(e.target === $('modal')) closeModal(); });
+$('palette').addEventListener('click', e=>{ if(e.target === $('palette')) closePalette(); });
+$('wbText').addEventListener('input', updateCharCount);
+if($('hostLine')) $('hostLine').textContent = location.host || '127.0.0.1';
+
+refreshStatus(); refreshLog(); refreshWbLive();
+renderLog();
+setInterval(refreshStatus, 2000);
+setInterval(refreshLog, 2000);
+setInterval(tickUptime, 1000);
+// 网关/端口状态每 10s 自刷新：后端异常时由 catch 写成「读取失败」而不是停在「检测中…」。
+setInterval(refreshWbLive, 10000);
+// PWA: 注册失败（如旧浏览器/权限限制）不影响控制台使用。
+if('serviceWorker' in navigator && location.protocol !== 'file:'){
+  addEventListener('load', ()=> navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
